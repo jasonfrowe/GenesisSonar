@@ -1,11 +1,12 @@
 # The abyss: cave 0427's H6 (screen 67, with a gem and an air pocket), by its west opening.
-90 poke {g_son} 00 00 14 00 00 00 5c 00
-90 poke {test_goto} 44
-91 press P1 Right
-130 release P1 Right
-131 peek {g_son}+14 1
-131 snap abyss
-131 press P1 Left
-134 snap mirrored
-134 peek {lag_frames} 2
-135 exit
+30 poke {test_dive} 01
+170 poke {g_son} 00 00 14 00 00 00 5c 00
+170 poke {test_goto} 44
+171 press P1 Right
+210 release P1 Right
+211 peek {g_son}+14 1
+211 snap abyss
+211 press P1 Left
+214 snap mirrored
+214 peek {lag_frames} 2
+215 exit

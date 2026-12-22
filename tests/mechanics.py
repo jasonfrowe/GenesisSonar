@@ -4,6 +4,8 @@
 RP6502_Sonar's tools/test_mechanics.py and more, as play scripts for tools/play.sh, all run at once.
 Each check's pictures and log are in out/mech/<name>/. Every one must also have 0 lag frames.
 """
+import os
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +16,8 @@ OUT = ROOT / "out" / "mech"
 ROOMS = (ROOT / "res" / "rooms.bin").read_bytes()  # 460 cell codes a room: 0 water, 84 the surface
 PATROL, CHASE, DECOY, HUNT, SEARCH = range(5)
 CAUGHT, NO_AIR, WIN = 1, 2, 3
-START = 90  # the dive has begun
+TITLE, PLAY, CHART, QUIT, OVER, FINALE = range(6)
+START = 170  # the dive has begun: test_dive starts it, from the title, in cave 0427
 # g_son's fields (game.h): offset, size; g_hun's first nine bytes are wx(2) wy dir prog speed_n state face scr
 SX, SY, SCR, HELD, BACK, AIR, AIRC = "0 4", "4 4", "14 1", "17 1", "18 1", "27 1", "28 1"
 
@@ -23,6 +26,7 @@ class Play:
     """Collects a script's lines, runs it, and gives back what it peeked, by label."""
     def __init__(self, name):
         self.name, self.lines, self.labels = name, [], []
+        self.poke(30, "test_dive", 0, 1)
 
     def do(self, f, cmd):
         self.lines.append((f, cmd))
@@ -45,7 +49,7 @@ class Play:
     def hunter_at(self, f, wx, wy):
         self.poke(f, "g_hun", 0, wx >> 8, wx & 255, wy, 255, 0)
 
-    def run(self, end):
+    def run(self, end, nvram=None):
         self.peek(end - 1, "lag", "lag_frames", "0 2")
         self.peek(end - 1, "line", "frame_end_max", "0 2")
         self.do(end, "exit")
@@ -54,7 +58,8 @@ class Play:
         script = OUT / f"{self.name}.txt"
         # play.lua runs a frame's lines in order: keep it, sorted by frame only
         script.write_text("".join(f"{f} {c}\n" for f, c in sorted(self.lines, key=lambda l: l[0])))
-        subprocess.run([ROOT / "tools" / "play.sh", script, out], check=True, stdout=subprocess.DEVNULL)
+        env = dict(os.environ, NVRAM=str(nvram)) if nvram else None
+        subprocess.run([ROOT / "tools" / "play.sh", script, out], check=True, stdout=subprocess.DEVNULL, env=env)
         rows = [l.split(None, 2) for l in (out / "play.txt").read_text().splitlines()]
         labels = [l for _, l in sorted(self.labels, key=lambda l: l[0])]
         assert len(rows) == len(labels), "the ROM stopped early"
@@ -109,16 +114,21 @@ def air(p):
 
 
 def no_air(p):
-    """The last unit gone ends the dive; B starts another."""
+    """The last unit gone ends the dive; B goes to the title, and B again dives."""
     p.sub_at(START, 76, 60)
     p.poke(START, "g_son", 27, 1, 10)
     p.peek(START + 20, "end", "end_reason")
     p.do(START + 40, "snap over")
-    p.do(START + 200, "tap P1 B")
-    p.peek(START + 260, "again", "end_reason")
-    p.peek(START + 260, "air", "g_son", AIR)
-    g = p.run(START + 262)
-    assert g["end"][0][0] == NO_AIR and g["again"][0][0] == 0 and g["air"][0][0] == 250, g
+    p.peek(START + 230, "states", "game_state")
+    p.do(START + 240, "tap P1 B")
+    p.peek(START + 270, "states", "game_state")
+    p.do(START + 280, "tap P1 B")
+    p.peek(START + 400, "states", "game_state")
+    p.peek(START + 400, "again", "end_reason")
+    p.peek(START + 400, "air", "g_son", AIR)
+    g = p.run(START + 402)
+    assert [s[0] for s in g["states"]] == [FINALE, TITLE, PLAY], g["states"]
+    assert g["end"][0][0] == NO_AIR and g["again"][0][0] == 0 and g["air"][0][0] >= 248, g
     return "over, then a new dive"
 
 
@@ -144,7 +154,9 @@ def prize(p):
     p.sub_at(START + 90, 16 * 8 + 160 + 4, 14 * 8 + 4)
     p.peek(START + 93, "held", "g_son", HELD)
     p.do(START + 100, "snap aboard")
-    g = p.run(START + 102)
+    p.do(START + 101, "tap P1 C")
+    p.do(START + 125, "snap chart")
+    g = p.run(START + 127)
     assert g["t"][0][0] == 0 and g["held"][0][0] == 1, g
     return "taken aboard"
 
@@ -205,16 +217,25 @@ def decoy(p):
     return f"drawn, destroyed, back in screen {scr[-1]}"
 
 
-def heavy(p):
+def heavy(p, step=7):
     """The worst frames: a ping every 13 frames, decoys, and a new screen every 40."""
     for f in range(START, START + 1400, 13):
         p.do(f, "tap P1 B 3")
     p.do(START + 30, "tap P1 A 3")
     for k, f in enumerate(range(START + 20, START + 1400, 40)):
-        p.poke(f, "test_goto", 0, k * 7 % 100 + 1)
+        p.poke(f, "test_goto", 0, k * step % 100 + 1)
     p.peek(START + 1400, "frames", "frame_count", "0 2")
     p.run(START + 1402)
     return "35 screens, 108 pings"
+
+
+def heavy2(p):
+    """The same through other screens."""
+    return heavy(p, 11)
+
+
+def heavy3(p):
+    return heavy(p, 23)
 
 
 def chase(p):
@@ -229,7 +250,45 @@ def chase(p):
     return "ten encounters"
 
 
-CHECKS = [hunter, air, no_air, ping, prize, pocket, caught, decoy, heavy, chase]
+def pause(p):
+    """The chart and the quit box stop the dive, and give it back as it was."""
+    steps = [("C", CHART), ("Start", QUIT), ("A", CHART), ("C", PLAY), ("Start", QUIT), ("A", PLAY), ("Start", QUIT), ("B", TITLE)]
+    p.sub_at(START, 76, 60)
+    for k, (key, _) in enumerate(steps):
+        f = START + 10 + k * 40
+        p.peek(f, "before", "g_son", "0 41")
+        p.do(f + 1, f"tap P1 {key}")
+        p.peek(f + 20, "state", "game_state")
+        p.peek(f + 38, "after", "g_son", "0 41")
+    g = p.run(START + 340)
+    got = [s[0] for s in g["state"]]
+    assert got == [s for _, s in steps], got
+    for k in (1, 2, 3, 5):  # frozen from the end of the step before to here: only the air's clock may have run
+        x, y = g["before"][k], g["after"][k - 1]
+        assert x == y, f"step {k}: the dive went on, {x.hex()} to {y.hex()}"
+    assert g["after"][0] == g["after"][2], "the dive went on behind the chart and the quit box"
+    return "chart, quit box and back"
+
+
+def saves(p):
+    """The best dive and the last cave are there after the power has been off."""
+    nv = OUT / "saves.nvram"
+    shutil.rmtree(nv, ignore_errors=True)
+    p.poke(START, "g_son", 18, 7)
+    p.poke(START, "g_son", 27, 1, 1)
+    p.peek(START + 230, "save", "g_save", "0 6")
+    p.do(START + 230, "snap finale")
+    g = p.run(START + 240, nv)
+    q = Play("saves2")
+    q.lines = []
+    q.peek(60, "save", "g_save", "0 6")
+    q.do(60, "snap title")
+    h = q.run(70, nv)
+    assert g["save"][0] == h["save"][0] == bytes([7, 0, 0, 4, 2, 7]), (g["save"][0].hex(), h["save"][0].hex())
+    return "7 prizes, cave 0427, kept"
+
+
+CHECKS = [pause, saves, hunter, air, no_air, ping, prize, pocket, caught, decoy, heavy, heavy2, heavy3, chase]
 
 
 def check(fn):

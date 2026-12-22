@@ -1,28 +1,44 @@
-/* Genesis Sonar: RP6502_Sonar's main.c, its game states and loop. So far the
- * dive itself (docs/PLAN.md, milestone 2): the title, the sector chart, the
- * quit box and the finale are milestone 3's. */
+/* Genesis Sonar: RP6502_Sonar's main.c, its game states and loop. */
 #include <genesis.h>
 #include "game.h"
 #include "input.h"
 #include "math_fixed.h"
+#include "save.h"
 #include "sfx.h"
 #include "video.h"
 #include "world.h"
 
 typedef enum {
-    ST_PLAY = 0,
+    ST_TITLE = 0,
+    ST_PLAY,
+    ST_CHART,
+    ST_QUIT_CONFIRM,
     ST_OVER_DELAY,
     ST_FINALE
 } game_state_t;
 
 static uint8_t frame_cnt;
+static game_state_t quit_return_state;
+static bool new_record;
+
+/* Title screen state */
+static uint8_t t_r;
+static uint8_t t_pause;
+static uint8_t t_hun_t;
+static uint8_t t_gem_t;
+static uint8_t t_hint;
+static uint8_t t_cur_dig;
+static uint8_t t_blink;
+static uint8_t t_hint_last;
+
 static uint8_t over_timer;
 static uint8_t hunt_linger; /* frames / 4 the HUNT! light stays on */
 static uint8_t click_cd;
 static bool hud_dirty;
-static uint8_t hud_state;   /* the hunter's state the HUD shows */
+static const char *hud_said; /* the status line as last drawn */
 static const char *ticker_msg;
 static uint8_t ticker_timer;
+static ui_color_t ticker_color;
 
 /* For the play scripts in tests/: volatile, or LTO drops them. */
 volatile uint8_t game_state; /* ST_* */
@@ -34,6 +50,7 @@ volatile u8 test_lit;       /* 1: every wall lit, and no fade */
 volatile u8 test_goto;      /* poke a screen's number + 1: the sub goes there, where it is */
 volatile u8 test_dive;      /* poke 1: a new dive in the cave of g_world.seed */
 static volatile u16 vint_count;
+static u16 last_vint; /* vint_count when this frame began */
 
 static void on_vint(void)
 {
@@ -60,6 +77,13 @@ static void prof_end(void)
 #define prof_end()
 #endif
 
+/* A change of screen, or making a cave: that frame may run over. */
+static bool screen_changed;
+static void frame_resync(void)
+{
+    screen_changed = TRUE;
+}
+
 static void light_all(void)
 {
     for (u8 y = 0; y < CAVE_ROWS; y++)
@@ -73,91 +97,103 @@ static void light_all(void)
 
 #define HUD_LINE 130 /* of 262 from the vblank */
 
-static void set_ticker(const char *msg, uint8_t frames)
+static void set_ticker(ui_color_t color, const char *msg, uint8_t frames)
 {
+    ticker_color = color;
     ticker_msg = msg;
     ticker_timer = frames;
     hud_dirty = TRUE;
+}
+
+static void roll_random_seed(void)
+{
+    for (uint8_t i = 0; i < 4; i++)
+        g_world.seed[i] = rng_mod(10u);
+}
+
+/* Copies a cave's four digits into a line of text. */
+static void put_seed(char *at)
+{
+    for (uint8_t i = 0; i < 4; i++)
+        at[i] = (char)('0' + g_world.seed[i]);
+}
+
+/* A number of two digits, the first blank if it is 0. */
+static void put_2(char *at, uint8_t n)
+{
+    at[0] = (n >= 10u) ? (char)('0' + n / 10u) : ' ';
+    at[1] = (char)('0' + n % 10u);
+}
+
+/* The sectors seen, of 100, in three places. */
+static void put_explored(char *at)
+{
+    uint8_t vc = g_world.visited_count;
+    at[0] = (vc >= 100u) ? '1' : ' ';
+    at[1] = (vc >= 10u) ? (char)('0' + vc / 10u % 10u) : ' ';
+    at[2] = (char)('0' + vc % 10u);
 }
 
 /* ------------------------------------------------------------------ */
 /* HUD                                                                */
 /* ------------------------------------------------------------------ */
 
+/* What the top line says when no message is up: nothing, if all is quiet. */
+static const char *hud_status(ui_color_t *color)
+{
+    *color = UI_CYAN;
+    if (g_son.filling)
+        return "AIR POCKET - REFILLING TANKS";
+    *color = UI_RED;
+    if (g_son.air < 40u)
+        return (frame_cnt & 16u) ? "AIR LOW! FIND SURFACE OR POCKET" : "";
+    if (g_hun.state == HS_CHASE)
+        return "HUNTER IN PURSUIT! OUTRUN IT!";
+    if (g_hun.state == HS_HUNT || hunt_linger > 0u)
+        return "HUNTER CLOSING IN";
+    *color = UI_GOLD;
+    if (g_hun.state == HS_SEARCH)
+        return "HUNTER SEARCHING";
+    *color = UI_CYAN;
+    if (g_hun.state == HS_DECOY)
+        return "HUNTER DRAWN TO DECOY";
+    return "";
+}
+
 static void draw_game_hud(void)
 {
-    ui_clear_row(ROW_TOP);
-    ui_str(3, ROW_TOP, "SONAR");
-    ui_str(12, ROW_TOP, "CAVE");
-    for (uint8_t i = 0; i < 4; i++)
-        ui_char((uint8_t)(17u + i), ROW_TOP, (char)('0' + g_world.seed[i]));
+    ui_color_t color = ticker_color;
+    ui_color_t status_color;
+    const char *line = hud_said = hud_status(&status_color);
+    /* The keys (the only white message) give way to a warning. */
+    if (ticker_timer > 0u && ticker_msg && (ticker_color != UI_WHITE || !*line))
+        line = ticker_msg;
+    else
+        color = status_color;
+    ui_color(color);
+    ui_center(ROW_MSG, line);
+    ui_color(UI_WHITE);
 
-    const char *zone;
-    if (g_son.at_surface && g_son.sy == 0u) zone = "SURFACE";
-    else if (g_son.sy <= 2u)                zone = "SHALLOW";
-    else if (g_son.sy <= 5u)                zone = "MIDCAVE";
-    else                                    zone = "ABYSS  ";
-    ui_str(24, ROW_TOP, zone);
-
-    /* Threat LED + short tag */
-    uint8_t led = UI_LED_GREEN;
-    const char *st = "QUIET";
-    if (end_reason == END_CAUGHT) {
-        led = UI_LED_RED;
-        st = "LOST!";
-    } else if (end_reason == END_AIR) {
-        led = UI_LED_RED;
-        st = "NOAIR";
-    } else if (end_reason == END_WIN) {
-        led = UI_LED_CYAN;
-        st = "CLEAR";
-    } else if (g_hun.state == HS_CHASE || g_hun.state == HS_HUNT || hunt_linger > 0u) {
-        /* (RPS tested bit 3, which is always 0 when the blink redraws.) */
-        led = (frame_cnt & 16u) ? UI_LED_RED : UI_LED_OFF;
-        st = "HUNT!";
-    } else if (g_hun.state == HS_DECOY) {
-        led = UI_LED_CYAN;
-        st = "DECOY";
-    } else if (g_hun.state == HS_SEARCH) {
-        led = UI_LED_GOLD;
-        st = "SRCH ";
-    }
-    ui_tile(32, ROW_TOP, led);
-    ui_str(33, ROW_TOP, st);
-
-    /* Primary submarine instrument readouts */
     ui_clear_row(ROW_INST);
-    ui_tile(3, ROW_INST, UI_ICO_GEM);
-    ui_num(4, ROW_INST, g_son.held, 2, FALSE);
+    ui_tile(2, ROW_INST, UI_ICO_GEM);
+    ui_num(3, ROW_INST, g_son.held, g_son.held >= 10u ? 2 : 1, FALSE);
 
-    ui_tile(9, ROW_INST, UI_ICO_HOME);
-    ui_num(10, ROW_INST, g_son.back, 2, FALSE);
-    ui_char(12, ROW_INST, '/');
-    ui_num(13, ROW_INST, NPRIZES, 2, FALSE);
+    uint8_t w = g_son.back >= 10u ? 2 : 1;
+    ui_tile(8, ROW_INST, UI_ICO_HOME);
+    ui_num(9, ROW_INST, g_son.back, w, FALSE);
+    ui_char((uint8_t)(9u + w), ROW_INST, '/');
+    ui_num((uint8_t)(10u + w), ROW_INST, NPRIZES, 2, FALSE);
 
-    ui_tile(18, ROW_INST, UI_ICO_DECOY);
-    ui_num(19, ROW_INST, g_dec.left, 1, TRUE);
+    ui_tile(17, ROW_INST, UI_ICO_DECOY);
+    ui_num(18, ROW_INST, g_dec.left, 1, TRUE);
 
-    ui_tile(23, ROW_INST, UI_ICO_SECTOR);
-    ui_char(24, ROW_INST, (char)('A' + g_son.sx));
-    ui_char(25, ROW_INST, (char)('0' + g_son.sy));
+    ui_tile(22, ROW_INST, UI_ICO_SECTOR);
+    ui_char(23, ROW_INST, (char)('A' + g_son.sx));
+    ui_char(24, ROW_INST, (char)('0' + g_son.sy));
 
     ui_tile(29, ROW_INST, UI_ICO_AIR);
-    ui_draw_air_bar(30, ROW_INST, 8, g_son.air, AIR_MAX, (g_son.air < 40u) && (frame_cnt & 16u));
+    ui_draw_air_bar(30, ROW_INST, 8, g_son.air, AIR_MAX, (g_son.air < 40u) && !(frame_cnt & 16u));
 
-    /* Contextual status ticker */
-    const char *line = "B:PING  A:DECOY  C:CHART  START:QUIT";
-    if (ticker_timer > 0u && ticker_msg)
-        line = ticker_msg;
-    else if (g_son.filling)
-        line = "AIR POCKET - REFILLING TANKS...";
-    else if (g_son.air < 40u)
-        line = "WARNING: AIR LOW! FIND SURFACE/POCKET";
-    else if (g_hun.state == HS_CHASE)
-        line = "ALERT: HUNTER IN PURSUIT! OUTRUN IT!";
-    ui_center(ROW_TICK, line);
-
-    hud_state = g_hun.state;
     hud_dirty = FALSE;
 }
 
@@ -183,10 +219,10 @@ static void trigger_dive_end(uint8_t why)
 
     if (why == END_WIN) {
         sfx_player(SFX_VICTORY, 9u);
-        set_ticker("ALL 40 PRIZES HOME! WELL DONE!", 160u);
+        set_ticker(UI_GREEN, "ALL 40 PRIZES HOME! WELL DONE!", 160u);
     } else {
         sfx_enemy(SFX_CAUGHT, 9u);
-        set_ticker(why == END_CAUGHT ? "SOMETHING IN THE DARK FOUND YOU!" : "OUT OF AIR! THE DIVE IS OVER!", 160u);
+        set_ticker(UI_RED, why == END_CAUGHT ? "SOMETHING IN THE DARK FOUND YOU!" : "OUT OF AIR! THE DIVE IS OVER!", 160u);
     }
 }
 
@@ -200,11 +236,11 @@ static void dispatch_events(void)
     switch (ev) {
     case EV_PRIZE_GET:
         sfx_player(SFX_PRIZE_GET, 6u);
-        set_ticker("PRIZE ABOARD! BRING IT TO SURFACE", 120u);
+        set_ticker(UI_GOLD, "PRIZE ABOARD! BRING IT TO SURFACE", 120u);
         break;
     case EV_PRIZE_HOME:
         sfx_player(SFX_PRIZE_HOME, 7u);
-        set_ticker("PRIZES BANKED AT SURFACE!", 120u);
+        set_ticker(UI_GREEN, "PRIZES BANKED AT SURFACE!", 120u);
         break;
     case EV_WIN:
         trigger_dive_end(END_WIN);
@@ -224,7 +260,7 @@ static void dispatch_events(void)
         break;
     case EV_FIRST_SEEN:
         sfx_enemy(SFX_STING, 7u);
-        set_ticker("CONTACT! SOMETHING MOVES IN THE DARK!", 130u);
+        set_ticker(UI_RED, "CONTACT! SOMETHING MOVES IN THE DARK!", 130u);
         break;
     case EV_PRIZE_GLINT:
         sfx_player(SFX_PRIZE_GLINT, 2u);
@@ -234,15 +270,15 @@ static void dispatch_events(void)
         break;
     case EV_HUN_FOUND:
         sfx_enemy(SFX_STING, 8u);
-        set_ticker("SONAR LOCK! HUNTER FOUND YOU!", 130u);
+        set_ticker(UI_RED, "SONAR LOCK! HUNTER FOUND YOU!", 130u);
         break;
     case EV_DECOY_DROP:
         sfx_player(SFX_DECOY_DROP, 5u);
-        set_ticker("DECOY DEPLOYED - GET CLEAR!", 100u);
+        set_ticker(UI_CYAN, "DECOY DEPLOYED - GET CLEAR!", 100u);
         break;
     case EV_BOOM:
         sfx_enemy(SFX_BOOM, 8u);
-        set_ticker("DECOY DETONATED - HUNTER DESTROYED!", 140u);
+        set_ticker(UI_GREEN, "DECOY DETONATED - HUNTER DESTROYED!", 140u);
         break;
     case EV_BUMP:
         sfx_enemy(SFX_BUMP, 1u);
@@ -338,22 +374,51 @@ static void render_game_sprites(bool caught_flash)
     }
 }
 
+/* The game's screen, over whatever was up: from a new dive, the chart, or the
+ * quit box. */
+static void show_game(void)
+{
+    game_state = ST_PLAY;
+    hud_bg_init_game();
+    ui_clear();
+    cave_mark_all();
+    draw_game_hud();
+    render_game_sprites(FALSE);
+    frame_resync();
+}
+
 static void start_dive(void)
 {
+    spr_hide_all();
+    video_forget_depth();
     sonar_init_dive();
     if (test_lit)
         light_all();
+    memcpy(g_save.last_seed, g_world.seed, 4);
+    save_store();
     end_reason = END_NONE;
+    new_record = FALSE;
     hunt_linger = 0u;
     click_cd = 0u;
-    ticker_timer = 0u;
-    ticker_msg = NULL;
-    game_state = ST_PLAY;
-    draw_game_hud();
+    set_ticker(UI_WHITE, "B:PING  A:DECOY  C:CHART", 240u);
+    show_game();
 }
+
+static void enter_chart(void);
+static void enter_quit_confirm(game_state_t from);
 
 static void update_play(void)
 {
+    if (in_pressed & IN_RESET) {
+        enter_quit_confirm(ST_PLAY);
+        return;
+    }
+    if (in_pressed & IN_CHART) {
+        sfx_player(SFX_MENU_TICK, 3u);
+        enter_chart();
+        return;
+    }
+
     uint8_t scr = g_son.scr;
     g_son.joy = (uint8_t)(in_held & 0x0Fu);
     sonar_move();
@@ -412,19 +477,407 @@ static void update_play(void)
     if (ticker_timer > 0u && --ticker_timer == 0u)
         hud_dirty = TRUE;
 
-    /* Blink the air gauge / hunt LED */
-    if ((frame_cnt & 15u) == 0u && (g_son.air < 40u || hunt_linger > 0u))
+    /* Blink the air gauge */
+    if ((frame_cnt & 15u) == 0u && g_son.air < 40u)
         hud_dirty = TRUE;
     /* RPS left an old threat tag up until something else redrew the HUD. */
-    /* It takes 37 lines, so it waits a frame when this one is late already
-     * (a new screen, a ping and the hunter's search together). */
-    if (g_hun.state != hud_state)
+    ui_color_t c;
+    if (hud_status(&c) != hud_said)
         hud_dirty = TRUE;
+    /* Drawing takes some 35 lines, so it waits a frame when this one is late
+     * already (a new screen, a ping and the hunter's search together). */
     if (hud_dirty && video_line() < HUD_LINE)
         draw_game_hud();
     PROF(PF_HUD);
     render_game_sprites(FALSE);
     PROF(PF_SPRITES);
+}
+
+/* ------------------------------------------------------------------ */
+/* Title                                                              */
+/* ------------------------------------------------------------------ */
+
+#define TITLE_CX 160
+#define TITLE_CY 108
+
+static void title_draw_cave_line(void)
+{
+    ui_color(UI_CYAN);
+    if (g_world.random_seed) {
+        ui_center(22, "CAVE: RANDOM");
+    } else {
+        char buf[] = "CAVE: 0000";
+        put_seed(&buf[6]);
+        if (t_blink & 16u)
+            buf[6 + t_cur_dig] = '_';
+        ui_center(22, buf);
+    }
+}
+
+static void title_draw_hint(uint8_t idx)
+{
+    static const char *const hints[5] = {
+        "PRESS B TO DIVE",
+        "FIND 40 PRIZES, BRING THEM UP",
+        "B: PING   A: DECOY   C: CHART",
+        "EVERY PING IS HEARD",
+        "D-PAD: CAVE NUMBER   A: RANDOM"
+    };
+    static const uint8_t cols[5] = {UI_GREEN, UI_GOLD, UI_WHITE, UI_RED, UI_CYAN};
+    ui_color(cols[idx]);
+    if (idx == 0u && (frame_cnt & 32u) == 0u)
+        ui_clear_row(20);
+    else
+        ui_center(20, hints[idx]);
+}
+
+static void enter_title(void)
+{
+    game_state = ST_TITLE;
+    end_reason = END_NONE;
+    t_r = 0;
+    t_pause = 0;
+    t_hun_t = 0;
+    t_gem_t = 0;
+    t_hint = 0;
+    t_hint_last = 0xFFu;
+    t_blink = 0;
+
+    spr_hide_all();
+    video_forget_depth();
+    video_set_cave_depth(0);
+    ui_clear();
+    scope_bg_fill();
+
+    ui_draw_logo(4, 1);
+    ui_color(UI_CYAN);
+    ui_center(7, "A PING IN THE DARK");
+    ui_line(4, 19, 32);
+    title_draw_cave_line();
+
+    char bbuf[] = "BEST DIVE:  0 OF 40";
+    put_2(&bbuf[11], g_save.best_dive);
+    ui_color(UI_GOLD);
+    ui_center(24, bbuf);
+    ui_color(UI_GREEN);
+    ui_center(26, "GENESIS EDITION - JASON ROWE 2026");
+    frame_resync();
+}
+
+static void update_title(void)
+{
+    /* Stir RNG continuously so RANDOM dives depend on exact press timing */
+    (void)rng_byte();
+
+    /* Animated sonar ping demo in the middle of the scope (RPS's ring grew to
+     * 54 pixels; there is room for 44) */
+    if (t_r == 0u && t_pause == 0u)
+        sfx_player(SFX_PING, 2u);
+
+    if (t_r < 44u) {
+        t_r++;
+        bool hidden = (t_r > 36u && (frame_cnt & 1u));
+        for (uint8_t k = 0; k < 24u; k++) {
+            if (hidden) {
+                spr_hide((uint8_t)(SPR_RING_BASE + k));
+            } else {
+                uint8_t ang = (uint8_t)((uint16_t)(k * 32u) / 3u + (t_r >> 2));
+                spr_place((uint8_t)(SPR_RING_BASE + k), SPR(RING_GREEN, t_r > 30u ? 1u : 0u, FALSE),
+                          (int16_t)(TITLE_CX + ((cos256(ang) * t_r) >> 8)),
+                          (int16_t)(TITLE_CY + ((sin256(ang) * t_r) >> 8)));
+            }
+        }
+        if (t_r == 34u) {
+            t_gem_t = 72u;
+            sfx_player(SFX_PRIZE_GLINT, 1u);
+        }
+        if (t_r == 40u)
+            t_hun_t = 68u;
+    } else {
+        for (uint8_t k = 0; k < 24u; k++)
+            spr_hide((uint8_t)(SPR_RING_BASE + k));
+        if (++t_pause >= 60u) {
+            t_pause = 0u;
+            t_r = 0u;
+        }
+    }
+
+    /* Bobbing player submarine */
+    int16_t bob = (int16_t)((sin256((uint8_t)(frame_cnt << 1)) * 2) >> 8);
+    uint8_t sf = (uint8_t)((frame_cnt >> 3) & 1u);
+    spr_place(SPR_SUB, SPR(SUB, sf, FALSE), TITLE_CX, (int16_t)(TITLE_CY + bob));
+
+    /* Glinting gold gem on the left as ring sweeps past */
+    if (t_gem_t > 0u)
+        t_gem_t--;
+    if (t_gem_t >= 20u || (t_gem_t && (frame_cnt & 2u) == 0u))
+        spr_place(SPR_GEM_BASE, SPR(GEM, (frame_cnt >> 3) & 3u, FALSE), TITLE_CX - 38, TITLE_CY - 4);
+    else
+        spr_hide(SPR_GEM_BASE);
+
+    /* Lurking red hunter on the right as ring sweeps past */
+    if (t_hun_t > 0u)
+        t_hun_t--;
+    if (t_hun_t >= 20u || (t_hun_t && (frame_cnt & 2u) == 0u))
+        spr_place(SPR_HUNTER, SPR(HUNTER, sf, TRUE), TITLE_CX + 42, (int16_t)(TITLE_CY + 8 - bob));
+    else
+        spr_hide(SPR_HUNTER);
+
+    /* Rotating hint banner every 128 frames */
+    if ((frame_cnt & 127u) == 0u && ++t_hint == 5u)
+        t_hint = 0u;
+    if ((t_hint == 0u && (frame_cnt & 31u) == 0u) || t_hint != t_hint_last) {
+        title_draw_hint(t_hint);
+        t_hint_last = t_hint;
+    }
+
+    /* Until the user has chosen: C changes the HUD's look (video.h). */
+    if (in_pressed & IN_CHART) {
+        hud_style ^= 1u;
+        ui_color(UI_WHITE);
+        ui_center(20, hud_style ? "HUD: NAVY STRIP" : "HUD: BLACK");
+    }
+
+    /* Cave seed editing controls */
+    bool seed_changed = false;
+    uint8_t *dig = &g_world.seed[t_cur_dig];
+    if (in_pressed & IN_DECOY) {
+        g_world.random_seed = true;
+        t_blink = 0u;
+        sfx_player(SFX_MENU_TICK, 3u);
+        seed_changed = true;
+    } else if (in_pressed & (IN_UP | IN_DOWN | IN_LEFT | IN_RIGHT)) {
+        t_blink = 180u;
+        sfx_player(SFX_MENU_TICK, 3u);
+        if (g_world.random_seed) {
+            g_world.random_seed = false;
+            t_cur_dig = 0u;
+        } else if (in_pressed & IN_RIGHT) {
+            if (t_cur_dig < 3u) t_cur_dig++;
+        } else if (in_pressed & IN_LEFT) {
+            if (t_cur_dig > 0u) t_cur_dig--;
+        } else if (in_pressed & IN_UP) {
+            *dig = (*dig >= 9u) ? 0u : (uint8_t)(*dig + 1u);
+        } else {
+            *dig = (*dig == 0u) ? 9u : (uint8_t)(*dig - 1u);
+        }
+        seed_changed = true;
+    }
+    if (t_blink > 0u) {
+        t_blink--;
+        if ((t_blink & 15u) == 15u || t_blink == 0u)
+            seed_changed = true;
+    }
+    if (seed_changed)
+        title_draw_cave_line();
+
+    /* B dives; so does Start, which a Genesis player tries first */
+    if (in_pressed & (IN_PING | IN_RESET)) {
+        if (g_world.random_seed)
+            roll_random_seed();
+        start_dive();
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Sector chart                                                       */
+/* ------------------------------------------------------------------ */
+
+#define CHART_COL 6 /* sector A0 */
+#define CHART_ROW 5
+
+static void enter_chart(void)
+{
+    game_state = ST_CHART;
+    spr_hide_all();
+    ui_clear();
+    hud_bg_init_chart();
+
+    char hdr[] = "SECTOR CHART   CAVE 0000";
+    put_seed(&hdr[20]);
+    ui_color(UI_GREEN);
+    ui_center(1, hdr);
+    ui_line(2, 2, 36);
+    ui_color(UI_WHITE);
+
+    /* Column labels A..J (each sector is 2 tiles wide) */
+    for (uint8_t c = 0; c < WORLD_COLS; c++)
+        ui_char((uint8_t)(CHART_COL + c * 2u), CHART_ROW - 2, (char)('A' + c));
+
+    uint8_t s = 0;
+    for (uint8_t r = 0; r < WORLD_ROWS; r++) {
+        uint8_t row = (uint8_t)(CHART_ROW + r * 2u);
+        ui_char(CHART_COL - 2, row, (char)('0' + r));
+        for (uint8_t c = 0; c < WORLD_COLS; c++, s++) {
+            uint8_t t = UI_CH_UNVISITED;
+            if (s == g_son.scr) {
+                t = UI_CH_CUR;
+            } else if (g_world.scr_visited[s]) {
+                if (s == g_world.start_scr) {
+                    t = UI_CH_SURF;
+                } else if (g_world.scr_has_prize[s]) {
+                    t = UI_CH_PRIZE;
+                } else if (g_world.scr_has_air[s]) {
+                    t = UI_CH_AIR;
+                } else {
+                    /* Combine left & right room external openings into N/E/S/W mask */
+                    uint8_t ml = g_world.rmask[(uint8_t)(s * 2u)];
+                    uint8_t mr = g_world.rmask[(uint8_t)(s * 2u + 1u)];
+                    t = (uint8_t)(UI_CH_BASE + (((ml | mr) & 5u) | (mr & 2u) | (ml & 8u)));
+                }
+            }
+            ui_tile((uint8_t)(CHART_COL + c * 2u), row, t);
+        }
+    }
+
+    /* Legend on the right */
+    static const struct { uint8_t tile; const char *name; } legend[6] = {
+        {UI_CH_CUR, "YOU"}, {UI_CH_SURF, "SURFACE"}, {UI_CH_PRIZE, "PRIZE"},
+        {UI_CH_AIR, "AIR"}, {UI_CH_BASE + 15, "VISITED"}, {UI_CH_UNVISITED, "DARK"},
+    };
+    for (uint8_t i = 0; i < 6; i++) {
+        ui_tile(28, (uint8_t)(CHART_ROW + i * 2u), legend[i].tile);
+        ui_str(30, (uint8_t)(CHART_ROW + i * 2u), legend[i].name);
+    }
+    char home[] = " 0/40", held[] = " 0";
+    put_2(home, g_son.back);
+    put_2(held, g_son.held);
+    ui_tile(28, 19, UI_ICO_HOME);
+    ui_str(30, 19, home);
+    ui_tile(28, 21, UI_ICO_GEM);
+    ui_str(30, 21, held);
+
+    ui_line(2, 25, 36);
+    char foot[] = "EXPLORED   0/100     C: RESUME";
+    put_explored(&foot[9]);
+    ui_color(UI_CYAN);
+    ui_center(26, foot);
+    frame_resync();
+}
+
+static void update_chart(void)
+{
+    /* Blink current sector tile */
+    if ((frame_cnt & 15u) == 0u)
+        ui_tile((uint8_t)(CHART_COL + g_son.sx * 2u), (uint8_t)(CHART_ROW + g_son.sy * 2u),
+                (frame_cnt & 16u) ? UI_CH_CUR : UI_CH_BASE + 15);
+
+    if (in_pressed & (IN_CHART | IN_DECOY | IN_PING)) {
+        sfx_player(SFX_MENU_TICK, 3u);
+        show_game();
+    } else if (in_pressed & IN_RESET) {
+        enter_quit_confirm(ST_CHART);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Quit box                                                           */
+/* ------------------------------------------------------------------ */
+
+static void enter_quit_confirm(game_state_t from)
+{
+    sfx_player(SFX_MENU_TICK, 5u);
+    quit_return_state = from;
+    if (from == ST_CHART)
+        show_game();
+    game_state = ST_QUIT_CONFIRM;
+
+    /* The cave goes to the plane now: the box is written over it. */
+    video_commit();
+    SYS_doVBlankProcess();
+    hud_bg_init_quit();
+    ui_color(UI_RED);
+    ui_center(QUIT_ROW + 2, "ABORT DIVE?");
+    ui_color(UI_GOLD);
+    ui_center(QUIT_ROW + 4, g_son.held ? "UNBANKED PRIZES WILL BE LOST!" : "THIS DIVE WILL END");
+    ui_color(UI_WHITE);
+    ui_center(QUIT_ROW + 6, "B: QUIT TO TITLE");
+    ui_color(UI_GREEN);
+    ui_center(QUIT_ROW + 8, "A: RESUME DIVE  ");
+    frame_resync();
+}
+
+static void update_quit_confirm(void)
+{
+    if (in_pressed & IN_PING) {
+        sfx_player(SFX_MENU_TICK, 5u);
+        enter_title();
+    } else if (in_pressed & (IN_DECOY | IN_RESET | IN_CHART)) {
+        sfx_player(SFX_MENU_TICK, 4u);
+        if (quit_return_state == ST_CHART)
+            enter_chart();
+        else
+            show_game();
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Finale                                                             */
+/* ------------------------------------------------------------------ */
+
+static void enter_finale(void)
+{
+    game_state = ST_FINALE;
+    if (g_son.back > g_save.best_dive) {
+        g_save.best_dive = g_son.back;
+        new_record = true;
+    }
+    if (end_reason == END_WIN && g_save.caves_cleared < 255u)
+        g_save.caves_cleared++;
+    save_store();
+
+    spr_hide_all();
+    ui_clear();
+    video_forget_depth();
+    video_set_cave_depth(0);
+    scope_bg_fill();
+
+    if (end_reason == END_WIN) {
+        ui_color(UI_GREEN);
+        ui_center(4, "ALL 40 PRIZES ARE HOME!");
+        ui_color(UI_WHITE);
+        ui_center(7, "THE CAVES ARE QUIET AGAIN");
+    } else {
+        ui_color(UI_RED);
+        ui_center(4, "THE DIVE IS OVER");
+        ui_color(UI_WHITE);
+        ui_center(7, end_reason == END_CAUGHT ? "SOMETHING IN THE DARK FOUND YOU" : "YOUR AIR RAN OUT");
+    }
+
+    char pbuf[] = "PRIZES HOME:  0 OF 40";
+    put_2(&pbuf[13], g_son.back);
+    ui_color(UI_GOLD);
+    ui_center(11, pbuf);
+    char bbuf[] = "BEST DIVE:  0 OF 40";
+    put_2(&bbuf[11], g_save.best_dive);
+    ui_center(13, new_record ? "NEW RECORD!" : bbuf);
+
+    char cbuf[] = "CAVE NUMBER: 0000";
+    put_seed(&cbuf[13]);
+    ui_color(UI_CYAN);
+    ui_center(16, cbuf);
+    char ebuf[] = "SECTORS EXPLORED:   0/100";
+    put_explored(&ebuf[18]);
+    ui_center(18, ebuf);
+
+    spr_place(SPR_SUB, SPR(SUB, 0, FALSE), 160, 172);
+    if (end_reason == END_WIN) {
+        spr_place(SPR_GEM_BASE, SPR(GEM, 0, FALSE), 124, 172);
+        spr_place(SPR_GEM_BASE + 1, SPR(GEM, 0, FALSE), 196, 172);
+    } else if (end_reason == END_CAUGHT) {
+        spr_place(SPR_HUNTER, SPR(HUNTER, 0, TRUE), 194, 172);
+    }
+    frame_resync();
+}
+
+static void update_finale(void)
+{
+    if ((frame_cnt & 31u) == 0u) {
+        ui_color(UI_GREEN);
+        ui_center(24, (frame_cnt & 32u) ? "PRESS B TO CONTINUE" : "");
+    }
+    if (in_pressed & (IN_PING | IN_RESET))
+        enter_title();
 }
 
 /* ------------------------------------------------------------------ */
@@ -434,30 +887,28 @@ static void update_play(void)
 int main(bool hard)
 {
     (void)hard;
-    static const uint8_t first_cave[4] = {0, 4, 2, 7};
     SYS_setVIntCallback(on_vint);
     input_init();
     video_init();
     world_init();
-    memcpy(g_world.seed, first_cave, 4);
-    hud_bg_init_game();
-    start_dive();
+    save_load();
+    g_world.random_seed = true;
+    memcpy(g_world.seed, g_save.last_seed, 4);
+    enter_title();
 
-    u16 last = vint_count;
     for (;;) {
         video_commit();
         PROF(PF_COMMIT);
         prof_end();
-        if (frame_count) {
-            u16 l = video_line();
-            if (vint_count == last && l > frame_end_max)
-                frame_end_max = l;
-        }
+        u16 l = video_line();
+        if (game_state == ST_PLAY && !screen_changed && vint_count == last_vint && l > frame_end_max)
+            frame_end_max = l;
         SYS_doVBlankProcess();
         u16 now = vint_count;
-        if (frame_count)
-            lag_frames += (u16)(now - last - 1u);
-        last = now;
+        if (!screen_changed)
+            lag_frames += (u16)(now - last_vint - 1u);
+        screen_changed = FALSE;
+        last_vint = now;
         frame_count++;
         frame_cnt++;
 #ifdef PROFILE
@@ -468,7 +919,6 @@ int main(bool hard)
         input_update();
         if (test_dive) {
             start_dive();
-            last = vint_count;
             test_dive = 0;
         }
         if (test_goto) {
@@ -480,9 +930,23 @@ int main(bool hard)
         }
 
         switch (game_state) {
+        case ST_TITLE:
+            update_title();
+            if (game_state == ST_TITLE)
+                video_animate_title(frame_cnt);
+            break;
+
         case ST_PLAY:
             update_play();
             video_animate(frame_cnt);
+            break;
+
+        case ST_CHART:
+            update_chart();
+            break;
+
+        case ST_QUIT_CONFIRM:
+            update_quit_confirm();
             break;
 
         case ST_OVER_DELAY:
@@ -490,18 +954,12 @@ int main(bool hard)
                 draw_game_hud();
             render_game_sprites(TRUE);
             video_animate(frame_cnt);
-            if (--over_timer == 0u) {
-                /* The finale screen is milestone 3's: until then, a line. */
-                ui_center(ROW_TICK, "PRESS B TO DIVE AGAIN");
-                game_state = ST_FINALE;
-            }
+            if ((in_pressed & IN_RESET) || --over_timer == 0u)
+                enter_finale();
             break;
 
         case ST_FINALE:
-            if (in_pressed & IN_PING) {
-                start_dive();
-                last = vint_count;
-            }
+            update_finale();
             break;
         }
     }

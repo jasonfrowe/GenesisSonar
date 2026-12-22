@@ -160,18 +160,19 @@ HANDOFF.md updated.
      in 72 frames, 40 prizes home wins.
    - Measure `cpu_load` in the worst frame: a ping's rays, a hunter's search and
      a screen change together.
-3. **Around the dive.** Title with the scope, logo and cave number, sector chart,
+3. **Around the dive** (done). Title with the scope, logo and cave number, sector chart,
    quit box, finale, best dive and last cave in battery RAM.
 4. **Sound.** The layer test first, then the tracks, the PCM effects and the PSG's
    live sounds. Checked by recording. The user masters the `.fur` files.
 5. **Release.** Web player on GitHub Pages (GenesisGammaForce's workflow), real
    hardware, a second emulator, PAL, README pictures, the manual.
 
-## The HUD: to be redesigned
+## The HUD
 
-The user finds the console odd at this size (2026-12-22): it is RPS's, squeezed from 56 lines into 40. To be
-made cleaner for 320x224, probably with milestone 3's screens. Sonar_7800's HUD is another reference.
-RPS stays the one to follow for the rest, above all for its sector chart.
+RPS's steel console was too much in 40 lines instead of its 56 (the user, 2026-12-22). Now: one line of
+instruments below, as on the 7800, and a line above that is empty unless there is something to say. Its colour
+says how bad it is, in place of RPS's LED and threat tag. The depth's name and cave number are left to the
+chart. Two backdrops to choose from, black or navy: `hud_style`, C on the title. The other goes once chosen.
 
 ## After the port (to decide then)
 

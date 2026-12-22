@@ -1,12 +1,13 @@
-# Boots into cave 0427 and moves the sub. Run: tools/play.sh tests/smoke.txt
-90 snap start
-100 press P1 Down
-150 press P1 Left
-170 snap move
-200 release P1 Down
-230 release P1 Left
-260 snap end
-260 peek {lag_frames} 2
-260 peek {frame_end_max} 2
-260 peek {frame_count} 2
-261 exit
+# Dives into cave 0427 (test_dive, from the title) and moves the sub. Run: tools/play.sh tests/smoke.txt
+30 poke {test_dive} 01
+170 snap start
+180 press P1 Down
+230 press P1 Left
+250 snap move
+280 release P1 Down
+310 release P1 Left
+340 snap end
+340 peek {lag_frames} 2
+340 peek {frame_end_max} 2
+340 peek {frame_count} 2
+341 exit

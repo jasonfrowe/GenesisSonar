@@ -78,6 +78,24 @@ void video_animate(uint8_t frame)
         PAL_setColors(16 + 8, wave[(frame >> 3) & 3u], 3, DMA_QUEUE);
 }
 
+void video_forget_depth(void)
+{
+    cur_depth_pal = 0xFFu;
+}
+
+void video_animate_title(uint8_t frame)
+{
+    /* RPS's eight steps up and down, on the phosphor greens (PAL1's 3-5) that
+     * the logo and the ring share here. */
+    static const u16 pulse[5][3] = {
+        {0x460, 0x6C2, 0xAEA}, {0x482, 0x6E4, 0xCEA}, {0x482, 0x8E4, 0xCEC}, {0x4A2, 0x8E6, 0xEEE}, {0x6A2, 0xAE8, 0xEEE},
+    };
+    if ((frame & 7u) == 0) {
+        u8 k = (frame >> 3) & 7u;
+        PAL_setColors(16 + 3, pulse[k <= 4u ? k : 8u - k], 3, DMA_QUEUE);
+    }
+}
+
 void cave_mark_row(uint8_t row)
 {
     if (row < CAVE_ROWS)
@@ -275,37 +293,91 @@ void ui_draw_air_bar(uint8_t col, uint8_t row, uint8_t cells, uint8_t air, uint8
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* The console                                                        */
-/* ------------------------------------------------------------------ */
-
-static void bg_row(u8 row, u8 left, u8 mid, u8 right)
+void ui_draw_logo(uint8_t col0, uint8_t row0)
 {
-    for (u8 c = 1; c < MAP_COLS - 1; c++)
-        row_buf[c] = (u16)(UI_ATTR + mid);
-    row_buf[0] = (u16)(UI_ATTR + left);
-    row_buf[MAP_COLS - 1] = (u16)(UI_ATTR + right);
-    if (mid == UI_WELL) {
-        row_buf[1] = UI_ATTR + UI_WELL_L;
-        row_buf[MAP_COLS - 2] = UI_ATTR + UI_WELL_R;
-    }
-    VDP_setTileMapDataRow(BG_B, row_buf, row, 0, MAP_COLS, CPU);
+    for (u8 r = 0; r < LOGO_ROWS; r++)
+        for (u8 c = 0; c < LOGO_COLS; c++)
+            if (sonar_logo_map[r][c])
+                ui_put((u8)(col0 + c), (u8)(row0 + r),
+                       (u16)(TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, VT_UI) + sonar_logo_map[r][c]));
 }
 
-static void bg_dividers(u8 row, const u8 *cols, u8 n)
+void ui_line(uint8_t col, uint8_t row, uint8_t n)
 {
     while (n--)
-        VDP_setTileMapXY(BG_B, UI_ATTR + UI_DIV, *cols++, row);
+        ui_tile(col++, row, UI_SCAN_LINE);
+}
+
+/* ------------------------------------------------------------------ */
+/* Backdrops                                                          */
+/* ------------------------------------------------------------------ */
+
+volatile uint8_t hud_style;
+
+/* n cells from col on: one tile, but for the two at the ends. */
+static void bg_row(u8 row, u8 col, u8 n, u8 left, u8 mid, u8 right)
+{
+    for (u8 c = 0; c < n; c++)
+        row_buf[c] = (u16)(UI_ATTR + mid);
+    row_buf[0] = (u16)(UI_ATTR + left);
+    row_buf[n - 1] = (u16)(UI_ATTR + right);
+    VDP_setTileMapDataRow(BG_B, row_buf, row, col, n, CPU);
+}
+
+/* RPS's icons are drawn on the well's navy (colour 12): black in style 0. */
+static void well_color(void)
+{
+    PAL_setColor(12, hud_style ? pal_ui[12] : 0);
 }
 
 void hud_bg_init_game(void)
 {
-    static const u8 top[] = {10, 22, 31}, inst[] = {7, 16, 21, 27};
-    bg_row(0, UI_CORNER_TL, UI_TOP_RIM, UI_CORNER_TR);
-    bg_row(ROW_TOP, UI_PANEL, UI_WELL, UI_PANEL);
-    bg_dividers(ROW_TOP, top, sizeof(top));
-    bg_row(ROW_INST, UI_PANEL, UI_WELL, UI_PANEL);
-    bg_dividers(ROW_INST, inst, sizeof(inst));
-    bg_row(ROW_TICK, UI_PANEL, UI_WELL, UI_PANEL);
-    bg_row(FULL_ROWS - 1, UI_CORNER_BL, UI_BOT_RIM, UI_CORNER_BR);
+    u8 mid = hud_style ? UI_WELL : UI_BLACK;
+    u8 top = hud_style ? UI_EDGE : UI_LINE;
+    well_color();
+    bg_row(0, 0, MAP_COLS, UI_BLACK, UI_BLACK, UI_BLACK);
+    bg_row(1, 0, MAP_COLS, UI_BLACK, UI_BLACK, UI_BLACK);
+    bg_row(ROW_INST - 1, 0, MAP_COLS, top, top, top);
+    bg_row(ROW_INST, 0, MAP_COLS, mid, mid, mid);
+    bg_row(ROW_INST + 1, 0, MAP_COLS, mid, mid, mid);
+}
+
+void hud_bg_init_chart(void)
+{
+    well_color();
+    for (u8 r = 0; r < FULL_ROWS; r++)
+        bg_row(r, 0, MAP_COLS, UI_WELL, UI_WELL, UI_WELL);
+}
+
+void hud_bg_init_quit(void)
+{
+    const u8 c = 3, n = MAP_COLS - 6;
+    bg_row(QUIT_ROW, c, n, UI_CORNER_TL, UI_TOP_RIM, UI_CORNER_TR);
+    for (u8 r = QUIT_ROW + 1; r < QUIT_ROW + 10; r++)
+        bg_row(r, c, n, UI_WELL_L, UI_WELL, UI_WELL_R);
+    bg_row(QUIT_ROW + 10, c, n, UI_CORNER_BL, UI_BOT_RIM, UI_CORNER_BR);
+}
+
+void scope_bg_fill(void)
+{
+    /* Deep-ocean dark sonar scope radar graticule centered at (20, 13) */
+    for (u8 r = 0; r < FULL_ROWS; r++) {
+        for (u8 c = 0; c < MAP_COLS; c++) {
+            s16 dx = (s16)(c - 20), dy = (s16)(r - 13);
+            s16 d2 = (s16)(dx * dx + dy * dy);
+            u8 t = 0; /* void */
+            if (r == 13 && c == 20)
+                t = 3; /* crosshair center */
+            else if (r == 13)
+                t = ((c & 3u) == 0) ? 5 : 1;
+            else if (c == 20)
+                t = ((r & 3u) == 0) ? 6 : 2;
+            else if ((d2 >= 22 && d2 <= 28) || (d2 >= 76 && d2 <= 86) || (d2 >= 162 && d2 <= 176))
+                t = 4; /* concentric sonar range ring dot */
+            else if (((r & 3u) == 0) && ((c & 3u) == 0))
+                t = 7; /* faint scope grid dot */
+            row_buf[c] = (u16)(CAVE_ATTR + CAVE_SCOPE_BASE + t);
+        }
+        VDP_setTileMapDataRow(BG_B, row_buf, r, 0, MAP_COLS, CPU);
+    }
 }

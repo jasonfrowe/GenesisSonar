@@ -25,6 +25,8 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
 - Tests, before every commit (run them at once, seconds each): `python3 tests/mechanics.py [name...]` (the rules of
   the dive, and 0 lag frames), `python3 tests/cave_parity.py [seeds]` (the caves match the 7800's);
   `tests/*.txt` for `play.sh`, each saying what to expect at its top.
+- A play script starts on the title: `30 poke {test_dive} 01` dives into cave 0427, ready by frame 170.
+  `NVRAM=dir tools/play.sh` keeps the battery RAM between runs.
 - `PROFILE=1 tools/build.sh`, then peek `{prof_slow}`: what the slowest frames spent, part by part (main.c).
 - Never run MAME headless without `tools/play.sh` (or its SDL dummy-driver env + `-window`):
   it goes full screen over the user's display.

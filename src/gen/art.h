@@ -5,7 +5,7 @@
 
 #define CAVE_TILES_N 104
 #define CAVE_SCOPE_BASE 96
-#define UI_TILES_N 184
+#define UI_TILES_N 187
 #define FONT_TILES_N 256 /* cyan, gold, red, green */
 
 #define UI_TRANS         64
@@ -52,6 +52,9 @@
 #define UI_RIVET_H       120
 #define UI_SCAN_LINE     121
 #define UI_LOGO_BASE     122
+#define UI_BLACK         184
+#define UI_LINE          185
+#define UI_EDGE          186
 
 /* Sprites: the first tile in spr_tiles, tiles a frame, hardware size, palette. */
 #define SUB_TILE 0

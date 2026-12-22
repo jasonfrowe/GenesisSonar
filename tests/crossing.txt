@@ -1,28 +1,29 @@
 # The sub crosses screens and comes back. Cave 0427 starts in J0 (screen 9): west to I0 (8), back, down
 # to J1 (19), back up. g_son: sub_x at 0, sub_y at 4 (8.8 pixels, 4 bytes each), scr at 14.
 # Unlit: test_lit's own pass over the cave costs a lag frame a screen. lag_frames must be 0.
-80 poke {test_lit} 00
-90 peek {g_son}+14 1
+30 poke {test_dive} 01
+160 poke {test_lit} 00
+170 peek {g_son}+14 1
 # by the west opening: x 12, y 92
-90 poke {g_son} 00 00 0c 00 00 00 5c 00
-91 press P1 Left
-140 release P1 Left
-140 peek {g_son}+14 1
-141 press P1 Right
-220 release P1 Right
+170 poke {g_son} 00 00 0c 00 00 00 5c 00
+171 press P1 Left
+220 release P1 Left
 220 peek {g_son}+14 1
+221 press P1 Right
+300 release P1 Right
+300 peek {g_son}+14 1
 # by the south opening of the right room: x 236, y 172
-230 poke {g_son} 00 00 ec 00 00 00 ac 00 00 00 00 00
-231 press P1 Down
-280 release P1 Down
-280 peek {g_son}+14 1
-281 press P1 Up
-360 release P1 Up
+310 poke {g_son} 00 00 ec 00 00 00 ac 00 00 00 00 00
+311 press P1 Down
+360 release P1 Down
 360 peek {g_son}+14 1
-360 peek {lag_frames} 2
+361 press P1 Up
+440 release P1 Up
+440 peek {g_son}+14 1
+440 peek {lag_frames} 2
 # another cave, lit
-370 poke {test_lit} 01
-370 poke {g_world} 01 02 03 04
-370 poke {test_dive} 01
-480 snap other_cave
-481 exit
+450 poke {test_lit} 01
+450 poke {g_world} 01 02 03 04
+450 poke {test_dive} 01
+560 snap other_cave
+561 exit

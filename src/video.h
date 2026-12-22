@@ -5,13 +5,14 @@
 
 /*
  * RPS's video.h, for the VDP. Plane B holds the cave (rows 2-24) and, in the
- * rows around it, the console's steel; plane A holds the text. The console
- * and the text are high priority and the sprites low, so the steel hides any
+ * rows around it, the HUD's backdrop; plane A holds the text. Backdrop and
+ * text are high priority and the sprites low, so the opaque backdrop hides any
  * sprite that strays out of the cave (RPS clipped them by scanline).
  */
 
-/* The cave keeps RPS's 23 rows. The 16 lines this screen lacks (224, not
- * 240) come off the console: a row above the cave, a row below. */
+/* The cave keeps RPS's 23 rows. This screen has 16 lines less (224, not 240),
+ * so the HUD is its own: a line of instruments below, as on the 7800, and
+ * above a line that stays empty until there is something to say. */
 #define SCREEN_W   320
 #define SCREEN_H   224
 #define PLAY_ROW   2
@@ -21,13 +22,12 @@
 #define CAVE_ROWS  23
 #define FULL_ROWS  28
 
-#define ROW_TOP    1  /* telemetry: name, cave, zone, threat */
-#define ROW_INST   25 /* instruments */
-#define ROW_TICK   26 /* ticker */
+#define ROW_MSG    1
+#define ROW_INST   26
 
 /* Tiles in VRAM: all of them stay resident. The cave's start at a multiple of
  * 256: the low byte of a cell is then its code in cave_map (cells_from_map()). */
-#define VT_UI      TILE_USER_INDEX /* 184 */
+#define VT_UI      TILE_USER_INDEX
 #define VT_CAVE    256
 #define VT_FONT    (VT_CAVE + CAVE_TILES_N) /* the font again in each colour of ui_color_t */
 #define VT_SPR     (VT_FONT + FONT_TILES_N)
@@ -58,8 +58,11 @@ static inline u16 video_line(void)
 
 void video_init(void);
 void video_set_cave_depth(uint8_t row_depth);
-/* The shimmer of the surface, while the game is played. */
+/* The next video_set_cave_depth() loads its palette, whatever was there. */
+void video_forget_depth(void);
+/* The shimmer of the surface, while the game is played; the logo's pulse. */
 void video_animate(uint8_t frame);
+void video_animate_title(uint8_t frame);
 /* Queues what changed for the next vblank. */
 void video_commit(void);
 
@@ -92,7 +95,16 @@ void ui_center(uint8_t row, const char *s);
 void ui_num(uint8_t col, uint8_t row, uint16_t val, uint8_t width, bool zero_pad);
 void ui_draw_air_bar(uint8_t col, uint8_t row, uint8_t cells, uint8_t air, uint8_t air_max, bool low_blink);
 
-/* The console's steel on plane B */
+void ui_draw_logo(uint8_t col0, uint8_t row0);
+void ui_line(uint8_t col, uint8_t row, uint8_t n); /* a dashed green rule */
+
+/* Backdrops on plane B. The HUD has two looks to choose from (hud_style): 0
+ * is black with a rule over the instruments, 1 a flat navy strip. */
+extern volatile uint8_t hud_style;
 void hud_bg_init_game(void);
+void hud_bg_init_chart(void);
+#define QUIT_ROW 8 /* the quit box: 11 rows */
+void hud_bg_init_quit(void);
+void scope_bg_fill(void);
 
 #endif

@@ -19,6 +19,7 @@ if grep -q '{[A-Za-z_][A-Za-z0-9_]*}' "$SCRIPT"; then
 fi
 # Snapshots go to a temp dir (MAME may add a <driver>/ level), then are flattened into OUT.
 SNAP="$OUT/.snap"
+# NVRAM=dir keeps the battery RAM there from run to run; otherwise it starts blank.
 # Headless must never touch the display: MAME on macOS defaults to full screen, and even with
 # -video none it grabs the screen at startup. SDL's dummy drivers open no window or audio device.
 # (MAME_ARGS="-video bgfx" to watch: then unset these by running with HEADLESS=0.)
@@ -27,7 +28,7 @@ if [ "${HEADLESS:-1}" = 1 ]; then
 fi
 PLAY_SCRIPT="$SCRIPT" PLAY_DIR="$OUT" mame genesis -ctrl1 md6button -cart "$ROMFILE" \
   -window -nomaximize -video none -sound none -nothrottle -seconds_to_run 600 -skip_gameinfo -nomouse \
-  -snapshot_directory "$SNAP" -cfg_directory "$OUT/.cfg" -nvram_directory "$OUT/.nvram" \
+  -snapshot_directory "$SNAP" -cfg_directory "$OUT/.cfg" -nvram_directory "${NVRAM:-$OUT/.nvram}" \
   -autoboot_script "$ROOT/tools/emu/play.lua" $MAME_ARGS > "$OUT/emu.log" 2>&1
 status=$?
 [ -d "$SNAP" ] && find "$SNAP" -name '*.png' -exec mv {} "$OUT"/ \;

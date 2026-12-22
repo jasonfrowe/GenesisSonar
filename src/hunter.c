@@ -509,11 +509,15 @@ void hunter_tick(void)
         g_hun.blip_t--;
 
     /* A step can mean a new way through the whole cave (100 lines). When the
-     * frame is late already, with a new screen or a ping's rays all landing,
-     * it waits for the next: a 60th of a second, against a frame lost. */
-    if (g_hun.prog + 1u < g_hun.speed_n || video_line() < HUNTER_LINE)
+     * frame has a new screen to make, or is late already with a ping's rays
+     * all landing, it waits for the next: a 60th of a second, against a frame
+     * lost. */
+    static uint8_t last_scr;
+    bool new_scr = g_son.scr != last_scr;
+    last_scr = g_son.scr;
+    if (g_hun.prog + 1u < g_hun.speed_n || (!new_scr && video_line() < HUNTER_LINE))
         g_hun.prog++;
-    if (g_hun.prog + 1u < g_hun.speed_n && video_line() < HUNTER_LINE && g_hun.troom != 0xFFu
+    if (!new_scr && g_hun.prog + 1u < g_hun.speed_n && video_line() < HUNTER_LINE && g_hun.troom != 0xFFu
         && (nav_bfs_target() != g_hun.troom || nav_room_dist(g_hun.room) == 255u)) {
         /* Between steps: the distances hu_plan() will ask for, ahead of time,
          * so that they don't fall in one frame with a long look (hu_sees). */

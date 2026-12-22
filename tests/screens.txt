@@ -1,0 +1,47 @@
+# The title, sector chart, quit box and finale, and both looks of the HUD. Look at the pictures.
+# States: 0 title, 1 play, 2 chart, 3 quit box, 4 over, 5 finale.
+40 snap title1
+90 snap title2
+100 tap P1 Right
+120 tap P1 Up
+125 peek {g_world} 4
+130 snap digits
+140 tap P1 Down
+160 tap P1 B
+230 peek {game_state} 1
+230 peek {g_world} 4
+235 tap P1 B
+275 snap hud0
+280 tap P1 C
+300 peek {game_state} 1
+300 snap chart
+305 tap P1 Start
+325 peek {game_state} 1
+325 snap quit
+330 tap P1 A
+350 peek {game_state} 1
+355 tap P1 C
+375 peek {game_state} 1
+375 snap back
+380 poke {hud_style} 01
+385 poke {g_world}+605 01 01 01 00 01 01 01 01 01 01 00 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01
+385 tap P1 C
+400 snap chart1
+405 tap P1 C
+410 tap P1 B
+450 snap hud1
+455 tap P1 Start
+475 tap P1 A
+495 peek {game_state} 1
+500 poke {g_son}+18 07
+500 poke {end_reason} 00
+500 poke {g_son}+27 01 01
+500 poke {g_son} 00 00 4c 00 00 00 5c 00
+505 snap over
+700 peek {game_state} 1
+700 snap finale
+705 tap P1 B
+760 peek {game_state} 1
+760 snap title3
+760 peek {lag_frames} 2
+761 exit
