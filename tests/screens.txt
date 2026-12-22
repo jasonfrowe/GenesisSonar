@@ -18,7 +18,7 @@
 305 tap P1 Start
 325 peek {game_state} 1
 325 snap quit
-330 tap P1 A
+330 tap P1 B
 350 peek {game_state} 1
 355 tap P1 C
 375 peek {game_state} 1
@@ -30,7 +30,7 @@
 410 tap P1 B
 450 snap hud1
 455 tap P1 Start
-475 tap P1 A
+475 tap P1 B
 495 peek {game_state} 1
 500 poke {g_son}+18 07
 500 poke {end_reason} 00

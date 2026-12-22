@@ -252,7 +252,7 @@ def chase(p):
 
 def pause(p):
     """The chart and the quit box stop the dive, and give it back as it was."""
-    steps = [("C", CHART), ("Start", QUIT), ("A", CHART), ("C", PLAY), ("Start", QUIT), ("A", PLAY), ("Start", QUIT), ("B", TITLE)]
+    steps = [("C", CHART), ("Start", QUIT), ("B", CHART), ("C", PLAY), ("Start", QUIT), ("B", PLAY), ("Start", QUIT), ("C", TITLE)]
     p.sub_at(START, 76, 60)
     for k, (key, _) in enumerate(steps):
         f = START + 10 + k * 40

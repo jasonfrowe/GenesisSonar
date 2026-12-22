@@ -12,7 +12,8 @@
   - when a frame is late the hunter's step, or the HUD's redraw, waits for the next (`HUNTER_LINE`, `HUD_LINE`, main.c).
 - `video.c`: planes, sprites, text. Text is drawn in RAM and goes up in the vblank, as cave rows do. Writing
   `cave_map` directly needs `cave_mark_row()`; `cave_set_cell()` needs nothing.
-- Controls (the user's choice): **B** pings, dives and confirms; **A** is decoy, random cave, back; C chart; Start.
+- Controls (the user's choice): **B** pings, dives and confirms; **A** is decoy, random cave, back; C chart; Start
+  pauses, and there B resumes and C quits to the title.
 - Tests, all passing with 0 lag frames: `tests/mechanics.py` (14 checks), `tests/cave_parity.py` (28 caves), `tests/music.py`,
   `crossing.txt`, `deep.txt`, `smoke.txt`, `screens.txt`. Most checks end their latest frame by line 155 of 262;
   `heavy` (a ping every 13 frames and a new screen every 40) reaches 190. A change of screen may run over: not counted as lag.

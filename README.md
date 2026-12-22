@@ -17,7 +17,7 @@ before your air runs out. Something else is down there, and it hears every ping.
 
 ## Controls
 
-D-pad steers. B: sonar ping, and start a dive. A: drop a decoy. C: sector chart. Start: quit box.
+D-pad steers. B: sonar ping, and start a dive. A: drop a decoy. C: sector chart. Start: pause (B resumes, C quits to the title).
 On the title: the D-pad picks a cave's number, A goes back to a random one, B or Start dives.
 
 ## Building

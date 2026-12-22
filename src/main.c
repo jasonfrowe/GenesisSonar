@@ -795,23 +795,27 @@ static void enter_quit_confirm(game_state_t from)
     video_commit();
     SYS_doVBlankProcess();
     hud_bg_init_quit();
-    ui_color(UI_RED);
-    ui_center(QUIT_ROW + 2, "ABORT DIVE?");
-    ui_color(UI_GOLD);
-    ui_center(QUIT_ROW + 4, g_son.held ? "UNBANKED PRIZES WILL BE LOST!" : "THIS DIVE WILL END");
-    ui_color(UI_WHITE);
-    ui_center(QUIT_ROW + 6, "B: QUIT TO TITLE");
+    /* The user's choice, not RPS's: a pause first, with B, the main button, to go on */
+    uint8_t row = g_son.held ? QUIT_ROW + 4 : QUIT_ROW + 5;
+    ui_color(UI_CYAN);
+    ui_center(QUIT_ROW + 2, "PAUSED");
     ui_color(UI_GREEN);
-    ui_center(QUIT_ROW + 8, "A: RESUME DIVE  ");
+    ui_center(row, "B: RESUME DIVE  ");
+    ui_color(UI_WHITE);
+    ui_center((uint8_t)(row + 2u), "C: QUIT TO TITLE");
+    if (g_son.held) {
+        ui_color(UI_GOLD);
+        ui_center(QUIT_ROW + 8, "QUITTING LOSES PRIZES ABOARD");
+    }
     frame_resync();
 }
 
 static void update_quit_confirm(void)
 {
-    if (in_pressed & IN_PING) {
+    if (in_pressed & IN_CHART) {
         sfx_player(SFX_MENU_TICK, 5u);
         enter_title();
-    } else if (in_pressed & (IN_DECOY | IN_RESET | IN_CHART)) {
+    } else if (in_pressed & (IN_PING | IN_DECOY | IN_RESET)) {
         sfx_player(SFX_MENU_TICK, 4u);
         if (quit_return_state == ST_CHART)
             enter_chart();

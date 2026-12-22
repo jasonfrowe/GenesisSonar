@@ -98,7 +98,7 @@ the sprites: near 700 of the roughly 1400 free. Everything can stay resident.
 | Ping, dive, confirm | B | B |
 | Drop a decoy, random cave, back | A | A |
 | Sector chart | C | C, X, Y or Z |
-| Quit box | Start | Start |
+| Pause box (B resumes, C quits) | Start | Start |
 
 The main action is on the middle button, as is usual on the Genesis (the user's
 choice). Every action fits the 3-button pad. The on-screen hints change to match.
