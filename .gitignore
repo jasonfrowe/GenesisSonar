@@ -1,0 +1,17 @@
+out/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+._*
+# rescomp dependency file (regenerated each build)
+res/*.d
+*.xgc.tmp
+*.tmp.vgm
+# MAME run outside tools/play.sh
+/cfg/
+/nvram/
+/snap/
+# rescomp output (regenerated each build)
+res/resources.h
+music/scratch/

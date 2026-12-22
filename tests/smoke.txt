@@ -1,0 +1,5 @@
+# Smoke test: boots, draws a frame and keeps running. Run: tools/play.sh tests/smoke.txt
+60 snap boot
+60 peek {frame_count} 2
+120 peek {frame_count} 2
+121 exit
