@@ -1,0 +1,56 @@
+# Builds the ROM on every push to main and publishes the web player (web/index.html,
+# EmulatorJS) with it to GitHub Pages. The toolchain (GCC 13.2, SGDK v2.11) is built by
+# tools/setup_linux.sh once and cached until that script changes.
+
+name: Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache the toolchain and SGDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ github.workspace }}/../toolchain
+            ${{ github.workspace }}/../SGDK
+            ${{ github.workspace }}/../sgdk-env.sh
+          key: sgdk-${{ runner.os }}-${{ hashFiles('tools/setup_linux.sh') }}
+      - name: Toolchain
+        run: tools/setup_linux.sh
+      - name: Build
+        run: tools/build.sh
+      - name: Page
+        run: |
+          mkdir -p _site
+          cp web/index.html out/rom.bin _site/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rom
+          path: out/rom.bin
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

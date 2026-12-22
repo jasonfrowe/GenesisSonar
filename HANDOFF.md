@@ -19,16 +19,14 @@
   every 13 frames and a new screen every 40) reaches 216. A change of screen may run over: not counted as lag.
   - Hooks: `test_lit` (1: every wall lit, no fade), `test_dive` (1: a new dive in `g_world.seed`'s cave),
     `test_goto` (a screen's number + 1).
+- Web player: https://jasonfrowe.github.io/GenesisSonar/, built and published by CI on every push to main
+  (`.github/workflows/web.yml`, `web/index.html`), as GenesisGammaForce's is.
 
 ## Next
 1. The user plays it with sound, best on the real console: do the faint greens show, does the battery RAM keep
    the best dive, does any note hang (the risk there is DMA stalling the Z80: see main.c's comment)? Then
    they may master the three `.fur` files.
-2. Milestone 5 (docs/PLAN.md): the web player, PAL, the manual, a release.
-
-## Backlog
-- Web player: GenesisGammaForce's `.github/workflows/web.yml` and `web/index.html`, once there is a game to
-  play (milestone 5, or sooner if wanted). GitHub Pages must be switched on for the repo.
+2. Milestone 5 (docs/PLAN.md): PAL, the manual, a release (the web player is done).
 
 ## Notes
 - Dive and Hunt, as RP6502_Sonar ships them, are not what its `tools/gen_music.py` makes now. Their notes are

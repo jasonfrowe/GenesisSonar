@@ -28,6 +28,9 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
 - A play script starts on the title: `30 poke {test_dive} 01` dives into cave 0427, ready by frame 170.
   `NVRAM=dir tools/play.sh` keeps the battery RAM between runs.
 - `PROFILE=1 tools/build.sh`, then peek `{prof_slow}`: what the slowest frames spent, part by part (main.c).
+- Web: every push to main builds the ROM in CI (`tools/setup_linux.sh`, cached) and publishes `web/index.html`
+  (EmulatorJS, keys there) + `rom.bin` to https://jasonfrowe.github.io/GenesisSonar/.
+  Check the run with `gh run list --workflow web.yml`.
 - Never run MAME headless without `tools/play.sh` (or its SDL dummy-driver env + `-window`):
   it goes full screen over the user's display.
 - Interactive (only when asked): `mame genesis -ctrl1 md6button -cart out/rom.bin -window`.

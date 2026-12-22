@@ -9,6 +9,8 @@ You steer a small submarine through a cave you can't see. A sonar ping lights th
 then they fade back into the dark. Find 40 gold prizes across 100 screens and bring them to the surface
 before your air runs out. Something else is down there, and it hears every ping.
 
+**Play it in the browser:** https://jasonfrowe.github.io/GenesisSonar/ (built from `main` on every push)
+
 **Status:** the whole game plays, with music and sound. Not yet tested on real hardware.
 
 ## Controls
@@ -23,7 +25,8 @@ MAME), then `tools/build.sh` → `out/rom.bin`. Run it in any Genesis emulator, 
 `tools/play.sh tests/smoke.txt` (screenshots and counters; see `tests/`).
 
 Linux: `tools/setup_linux.sh` once (apt; builds binutils and m68k-elf-gcc 13.2.0, SGDK v2.11), then
-`tools/build.sh`.
+`tools/build.sh`. CI does the same (`.github/workflows/web.yml`), caching the toolchain, and publishes
+`web/index.html` with the ROM to GitHub Pages.
 
 Use GCC 13: GCC 16 miscompiles SGDK's Z80 driver upload, and the game has no sound.
 

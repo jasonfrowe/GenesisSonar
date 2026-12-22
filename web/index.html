@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!-- Genesis Sonar in the browser: EmulatorJS (Genesis Plus GX) playing
+     the ROM that .github/workflows/web.yml builds beside this page. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genesis Sonar</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #020a0a; color: #d4e8e0; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0; font-size: 2rem; letter-spacing: .04em; }
+  h1 span { color: #6cf08c; }
+  .tag { margin: 4px 0 20px; color: #7fa097; }
+  #box { width: 100%; aspect-ratio: 4 / 3; background: #000; border: 1px solid #17403a; }
+  .ready { margin: 10px 0 24px; color: #7fa097; font-size: .95rem; }
+  h2 { font-size: 1.1rem; margin: 28px 0 8px; color: #6cf08c; }
+  table { border-collapse: collapse; }
+  td { padding: 3px 18px 3px 0; vertical-align: top; }
+  td:first-child { color: #6cc8f0; white-space: nowrap; }
+  kbd { background: #0c2622; border: 1px solid #2a5a50; border-radius: 4px; padding: 0 6px; font: inherit; }
+  a { color: #6cc8f0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Genesis <span>Sonar</span></h1>
+  <p class="tag">A ping in the dark, for the Sega Genesis / Mega Drive</p>
+  <div id="box"><div id="game"></div></div>
+  <p class="ready">Click to start, then press <kbd>X</kbd> to dive. A gamepad works too.</p>
+
+  <h2>Controls</h2>
+  <table>
+    <tr><td>Steer</td><td>the arrow keys</td></tr>
+    <tr><td>Ping (B)</td><td><kbd>X</kbd>: lights the walls, and the hunter hears it</td></tr>
+    <tr><td>Decoy (A)</td><td><kbd>Z</kbd>: draws the hunter away; you have three</td></tr>
+    <tr><td>Sector chart (C)</td><td><kbd>C</kbd>, and again to go back</td></tr>
+    <tr><td>Quit box (Start)</td><td><kbd>Enter</kbd></td></tr>
+    <tr><td>Title</td><td><kbd>X</kbd> dives; the arrow keys pick a cave's number, <kbd>Z</kbd> a random one</td></tr>
+  </table>
+
+  <h2>About</h2>
+  <p>You steer a small submarine through a cave you can't see. A sonar ping lights the walls for a moment, and
+    then they fade back into the dark. Find 40 gold prizes across 100 screens and bring them to the surface
+    before your air runs out. Something else is down there, and it hears every ping.</p>
+  <p>A port of <a href="https://github.com/jasonfrowe/RP6502_Sonar">RP6502_Sonar</a> (Picocomputer 6502), itself a
+    port of <a href="https://github.com/jasonfrowe/Sonar_7800">Sonar 7800</a> (Atari 7800). The same cave number
+    makes the same cave on all three. Built with SGDK; music for the YM2612 and PSG.</p>
+  <p><a href="https://github.com/jasonfrowe/GenesisSonar">Source on GitHub</a> ·
+    <a href="rom.bin">Download the ROM</a> (for an emulator or a flash cartridge)</p>
+</main>
+<script>
+  EJS_player = "#game";
+  EJS_core = "segaMD";
+  EJS_gameUrl = "rom.bin";
+  EJS_gameName = "Genesis Sonar";
+  EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
+  EJS_color = "#6cf08c";
+  // Genesis Plus GX reads RetroPad Y as A, B as B, A as C, L as X, X as Y and R as Z.
+  // Keys: Z X C for A B C, Enter for Start. X, Y and Z do as C does.
+  EJS_defaultControls = {
+    0: {
+      0: { value: "x" },            // B: ping, dive
+      1: { value: "z" },            // A: decoy
+      3: { value: "enter" },        // Start
+      4: { value: "up arrow" },
+      5: { value: "down arrow" },
+      6: { value: "left arrow" },
+      7: { value: "right arrow" },
+      8: { value: "c" },            // C: chart
+      9: { value: "s" },            // Y
+      10: { value: "a" },           // X
+      11: { value: "d" },           // Z
+    },
+    1: {}, 2: {}, 3: {},
+  };
+</script>
+<script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
+</body>
+</html>
