@@ -9,8 +9,14 @@ You steer a small submarine through a cave you can't see. A sonar ping lights th
 then they fade back into the dark. Find 40 gold prizes across 100 screens and bring them to the surface
 before your air runs out. Something else is down there, and it hears every ping.
 
-**Status:** planned, not yet playable. The ROM is a placeholder that shows the name. The plan is in
+**Status:** early. The sub moves through cave 0427 with the walls lit; there are no pings, prizes to win or
+hunter yet. A cave's number makes the same cave as on the Atari 7800 and the Picocomputer. The plan is in
 [docs/PLAN.md](docs/PLAN.md).
+
+## Controls
+
+D-pad steers. B: sonar ping, and start a dive. A: drop a decoy. C: sector chart. Start: quit box.
+(So far, only steering does anything.)
 
 ## Building
 
@@ -22,6 +28,9 @@ Linux: `tools/setup_linux.sh` once (apt; builds binutils and m68k-elf-gcc 13.2.0
 `tools/build.sh`.
 
 Use GCC 13: GCC 16 miscompiles SGDK's Z80 driver upload, and the game has no sound.
+
+The rooms and art come from RP6502_Sonar, beside this repo's parent folder in `rp6502/`:
+`python3 gtools/import_rps.py` writes `src/gen/` and `res/*.bin`. They are committed, so a build doesn't need it.
 
 ## License
 

@@ -1,0 +1,81 @@
+#ifndef VIDEO_H
+#define VIDEO_H
+#include <genesis.h>
+#include "gen/art.h"
+
+/*
+ * RPS's video.h, for the VDP. Plane B holds the cave (rows 2-24) and, in the
+ * rows around it, the console's steel; plane A holds the text. The console
+ * and the text are high priority and the sprites low, so the steel hides any
+ * sprite that strays out of the cave (RPS clipped them by scanline).
+ */
+
+/* The cave keeps RPS's 23 rows. The 16 lines this screen lacks (224, not
+ * 240) come off the console: a row above the cave, a row below. */
+#define SCREEN_W   320
+#define SCREEN_H   224
+#define PLAY_ROW   2
+#define PLAY_Y0    (PLAY_ROW * 8)
+#define PLAY_H     184
+#define MAP_COLS   40
+#define CAVE_ROWS  23
+#define FULL_ROWS  28
+
+#define ROW_TOP    1  /* telemetry: name, cave, zone, threat */
+#define ROW_INST   25 /* instruments */
+#define ROW_TICK   26 /* ticker */
+
+/* Tiles in VRAM: all of them stay resident. */
+#define VT_CAVE    TILE_USER_INDEX
+#define VT_UI      (VT_CAVE + CAVE_TILES_N)
+#define VT_FONT    (VT_UI + UI_TILES_N) /* the font again in each colour of ui_color_t */
+#define VT_SPR     (VT_FONT + FONT_TILES_N)
+
+typedef enum { UI_WHITE, UI_CYAN, UI_GOLD, UI_RED, UI_GREEN } ui_color_t;
+
+/* Sprite slots, front first (RPS's, in main.c). */
+#define SPR_SUB        0u
+#define SPR_HUNTER     1u
+#define SPR_GEM_BASE   2u  /* 4 slots: 2..5 */
+#define SPR_DEC_BASE   6u  /* 3 slots: 6..8 */
+#define SPR_BEAR_BASE  9u  /* 4 slots: 9..12 */
+#define SPR_BOOM      13u  /* 1 slot */
+#define SPR_BUB_BASE  14u  /* 6 slots: 14..19 */
+#define SPR_RING_BASE 20u  /* 24 slots: last, so a crowded line loses sparks first */
+#define SPR_TOTAL_COUNT 44u
+
+extern uint8_t cave_map[CAVE_ROWS][MAP_COLS];
+
+void video_init(void);
+void video_set_cave_depth(uint8_t row_depth);
+/* Queues what changed for the next vblank. */
+void video_commit(void);
+
+/* The cave: cave_map holds a tile code (shape * 4 + brightness) per cell.
+ * cave_set_cell() changes one; after writing cave_map itself, mark the row. */
+void cave_mark_row(uint8_t row);
+void cave_mark_all(void);
+void cave_set_cell(uint8_t cx, uint8_t cy, uint8_t code);
+
+/* Place a frame of a sheet of gen/art.h (SPR(SUB, frame, hflip)) with its
+ * middle at (x, y). */
+#define SPR(sheet, frame, hflip) \
+    TILE_ATTR_FULL(sheet##_PAL, FALSE, FALSE, hflip, VT_SPR + sheet##_TILE + (frame) * sheet##_STEP), sheet##_SIZE
+void spr_place(uint8_t idx, uint16_t attr, uint8_t size, int16_t x, int16_t y);
+void spr_hide(uint8_t idx);
+void spr_hide_all(void);
+
+/* Text and icons on plane A */
+void ui_color(ui_color_t c); /* of the text that follows */
+void ui_clear(void);
+void ui_clear_row(uint8_t row);
+void ui_tile(uint8_t col, uint8_t row, uint8_t tile);
+void ui_char(uint8_t col, uint8_t row, char ch);
+void ui_str(uint8_t col, uint8_t row, const char *s);
+void ui_center(uint8_t row, const char *s);
+void ui_num(uint8_t col, uint8_t row, uint16_t val, uint8_t width, bool zero_pad);
+
+/* The console's steel on plane B */
+void hud_bg_init_game(void);
+
+#endif

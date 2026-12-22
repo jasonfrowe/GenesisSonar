@@ -94,12 +94,13 @@ the sprites: near 700 of the roughly 1400 free. Everything can stay resident.
 | | 3-button pad | 6-button pad |
 |---|---|---|
 | Steer | D-pad | D-pad |
-| Ping, dive, confirm | A | A |
-| Drop a decoy, random cave, back | B | B |
+| Ping, dive, confirm | B | B |
+| Drop a decoy, random cave, back | A | A |
 | Sector chart | C | C, X, Y or Z |
 | Quit box | Start | Start |
 
-Every action fits the 3-button pad. The on-screen hints change to match.
+The main action is on the middle button, as is usual on the Genesis (the user's
+choice). Every action fits the 3-button pad. The on-screen hints change to match.
 
 ## Sound
 
@@ -146,7 +147,7 @@ is its own short track: Dive x3, Hunt x3, Title: 7 tracks.
 Each ends with a ROM that runs in `tools/play.sh`, screenshots looked at, and
 HANDOFF.md updated.
 
-1. **The cave.** `gtools/import_rps.py` (rooms, tables, tiles, sprites and
+1. **The cave** (done). `gtools/import_rps.py` (rooms, tables, tiles, sprites and
    palettes from RPS to `src/gen/`), `math_fixed.c`, `world.c`, `video.c`, input,
    and the sub moving through the caves with the whole map lit.
    - Tests: cave parity with `seedlib.py` for 0427 and a spread of other seeds;

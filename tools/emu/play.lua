@@ -7,6 +7,7 @@
 --   650 snap [name]           screenshot -> <out>/<name or frame>.png
 --   650 peek ff0000 4         log 4 bytes of 68000 address space (RAM is $FF0000-$FFFFFF)
 --   650 poke ff0010 01 02     write bytes from that address
+--   650 peek ff0000+14 2      an address may have a decimal offset ({symbol}+14 for a struct's field)
 --   650 pc                    log the 68000 PC, SR, SP
 --   900 exit
 -- Frame 1 is the first frame after power-on. Lines starting with # are comments.
@@ -61,14 +62,14 @@ emu.register_frame_done(function()
     elseif verb == "snap" then
       screen:snapshot(string.format("%s.png", arg ~= "" and arg or string.format("%05d", f)))
     elseif verb == "peek" then
-      local a, n = arg:match("(%x+)%s*(%d*)")
-      a = tonumber(a, 16); n = tonumber(n) or 1
+      local a, o, n = arg:match("(%x+)%+?(%d*)%s*(%d*)")
+      a = tonumber(a, 16) + (tonumber(o) or 0); n = tonumber(n) or 1
       local vals = {}
       for i = 0, n - 1 do vals[#vals + 1] = string.format("%02x", mem:read_u8(a + i)) end
       log(string.format("%d %06x %s", f, a, table.concat(vals, " ")))
     elseif verb == "poke" then
-      local a, rest = arg:match("(%x+)%s*(.*)$")
-      a = tonumber(a, 16)
+      local a, o, rest = arg:match("(%x+)%+?(%d*)%s*(.*)$")
+      a = tonumber(a, 16) + (tonumber(o) or 0)
       for v in rest:gmatch("%x+") do mem:write_u8(a, tonumber(v, 16)); a = a + 1 end
     elseif verb == "pc" then
       local st = manager.machine.devices[":maincpu"].state

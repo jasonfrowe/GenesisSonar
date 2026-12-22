@@ -20,7 +20,10 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
   Never use GCC ≥15/16: GCC 16 miscompiles SGDK (Z80 driver loads 1 byte off → no sound).
 - Headless: `tools/play.sh tests/smoke.txt [out_dir]` → `out/play/*.png` + `play.txt` (MAME `genesis`,
   6-button pad, ~10× speed). Script format (`<frame> press|release|tap|snap|peek|poke|pc|exit`) is at
-  the top of `tools/emu/play.lua`; `{symbol}` becomes its address. Pokes are hex. Look at the PNGs.
+  the top of `tools/emu/play.lua`; `{symbol}` becomes its address, `{symbol}+14` adds a decimal offset.
+  Pokes are hex. Look at the PNGs.
+- Tests: `python3 tests/cave_parity.py [seeds]` (the caves match the 7800's); `tests/*.txt` for `play.sh`,
+  each saying what to expect at its top.
 - Never run MAME headless without `tools/play.sh` (or its SDL dummy-driver env + `-window`):
   it goes full screen over the user's display.
 - Interactive (only when asked): `mame genesis -ctrl1 md6button -cart out/rom.bin -window`.
@@ -28,8 +31,9 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
 
 ## Layout
 - `src/` the game; `src/boot/` ROM header (edit `rom_head.c`). `tools/` build, play, setup; `tests/` play scripts.
-- To come, as in GenesisGammaForce: `src/gen/` generated (committed; never edit by hand), `gtools/`
-  generators, `res/` rescomp resources, `music/fur/` Furnace modules.
+- `gtools/import_rps.py [--preview out/preview]` → `src/gen/` and `res/*.bin` (committed; never edit by hand).
+- `src/video.c` is the VDP side: VRAM layout, planes and sprite slots are at the top of `video.h`.
+- To come, as in GenesisGammaForce: `music/fur/` Furnace modules, `res/music`, `res/sfx`.
 
 ## Porting
 - Port RP6502_Sonar's C module by module, keeping its names, structure and comments; change only what
