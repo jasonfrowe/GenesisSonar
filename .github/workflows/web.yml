@@ -18,13 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # setup_linux.sh puts them beside the checkout. actions/cache refuses a path with '..'.
+      - name: Where the toolchain goes
+        run: echo "TOP=$(dirname "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
       - name: Cache the toolchain and SGDK
         uses: actions/cache@v4
         with:
           path: |
-            ${{ github.workspace }}/../toolchain
-            ${{ github.workspace }}/../SGDK
-            ${{ github.workspace }}/../sgdk-env.sh
+            ${{ env.TOP }}/toolchain
+            ${{ env.TOP }}/SGDK
+            ${{ env.TOP }}/sgdk-env.sh
           key: sgdk-${{ runner.os }}-${{ hashFiles('tools/setup_linux.sh') }}
       - name: Toolchain
         run: tools/setup_linux.sh
