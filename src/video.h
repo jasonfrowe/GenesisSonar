@@ -48,12 +48,20 @@ typedef enum { UI_WHITE, UI_CYAN, UI_GOLD, UI_RED, UI_GREEN } ui_color_t;
 extern uint8_t cave_map[CAVE_ROWS][MAP_COLS];
 
 /* How late the frame is: the line, counted from the start of the vblank (262
- * a frame). The VDP's counter runs 224-234, jumps back to 229, then wraps to
- * 0 for the display (NTSC). */
+ * a frame, 313 on PAL). The VDP's counter runs 224-234, jumps back to 229,
+ * then wraps to 0 for the display (NTSC). On PAL it runs 224-258 (its low
+ * byte), jumps back to 202, then wraps: 224-255 come twice, 57 lines apart,
+ * and count as the first time, so part of a PAL vblank looks earlier than it
+ * is (and its lines 32-34 later). The display's lines are right. */
+#define PAL_SLACK (IS_PAL_SYSTEM ? 50u : 0u) /* the lines PAL has more */
 static inline u16 video_line(void)
 {
     u8 v = (u8)GET_VCOUNTER;
-    return v >= 224 ? (u16)(v - 224) : (u16)(v + 38);
+    if (v >= 224)
+        return (u16)(v - 224);
+    if (IS_PAL_SYSTEM)
+        return (v >= 202 && GET_VDP_STATUS(VDP_VBLANK_FLAG)) ? (u16)(v - 167) : (u16)(v + 89);
+    return (u16)(v + 38);
 }
 
 void video_init(void);

@@ -5,7 +5,7 @@
 
 hunter_state_t g_hun;
 
-#define HUNTER_LINE 55 /* of 262 from the vblank */
+u16 hunter_limit; /* video_line() from which its longer work waits: main.c sets it */
 
 static const int8_t ddx[4] = {0, 1, 0, -1};
 static const int8_t ddy[4] = {-1, 0, 1, 0};
@@ -515,9 +515,9 @@ void hunter_tick(void)
     static uint8_t last_scr;
     bool new_scr = g_son.scr != last_scr;
     last_scr = g_son.scr;
-    if (g_hun.prog + 1u < g_hun.speed_n || (!new_scr && video_line() < HUNTER_LINE))
+    if (g_hun.prog + 1u < g_hun.speed_n || (!new_scr && video_line() < hunter_limit))
         g_hun.prog++;
-    if (!new_scr && g_hun.prog + 1u < g_hun.speed_n && video_line() < HUNTER_LINE && g_hun.troom != 0xFFu
+    if (!new_scr && g_hun.prog + 1u < g_hun.speed_n && video_line() < hunter_limit && g_hun.troom != 0xFFu
         && (nav_bfs_target() != g_hun.troom || nav_room_dist(g_hun.room) == 255u)) {
         /* Between steps: the distances hu_plan() will ask for, ahead of time,
          * so that they don't fall in one frame with a long look (hu_sees). */

@@ -45,6 +45,7 @@ static ui_color_t ticker_color;
 volatile uint8_t game_state; /* ST_* */
 volatile uint8_t end_reason; /* END_* */
 volatile u16 frame_count;
+volatile u16 tick_count; /* the game's steps: 60 a second, on PAL too */
 volatile u16 lag_frames;    /* frames the game logic overran */
 volatile u16 frame_end_max; /* the latest a frame's logic ended, in lines from the vblank: 262 a frame */
 volatile u8 test_lit;       /* 1: every wall lit, and no fade */
@@ -97,6 +98,10 @@ static void light_all(void)
 }
 
 #define HUD_LINE 130 /* of 262 from the vblank */
+#define HUNTER_LINE 55
+/* RPS's game runs at 60 frames a second. At PAL's 50, every fifth frame owes
+ * one more step, taken when the frame has room for it: before this line. */
+#define PAL_EXTRA_LINE 130
 
 static void set_ticker(ui_color_t color, const char *msg, uint8_t frames)
 {
@@ -496,7 +501,7 @@ static void update_play(void)
         hud_dirty = TRUE;
     /* Drawing takes some 35 lines, so it waits a frame when this one is late
      * already (a new screen, a ping and the hunter's search together). */
-    if (hud_dirty && video_line() < HUD_LINE)
+    if (hud_dirty && video_line() < HUD_LINE + PAL_SLACK)
         draw_game_hud();
     PROF(PF_HUD);
     render_game_sprites(FALSE);
@@ -891,6 +896,48 @@ static void update_finale(void)
 /* Main loop                                                          */
 /* ------------------------------------------------------------------ */
 
+/* One step of the game. */
+static void tick(void)
+{
+    tick_count++;
+    frame_cnt++;
+    sfx_update();
+
+    switch (game_state) {
+    case ST_TITLE:
+        update_title();
+        if (game_state == ST_TITLE)
+            video_animate_title(frame_cnt);
+        break;
+
+    case ST_PLAY:
+        update_play();
+        video_animate(frame_cnt);
+        break;
+
+    case ST_CHART:
+        update_chart();
+        break;
+
+    case ST_QUIT_CONFIRM:
+        update_quit_confirm();
+        break;
+
+    case ST_OVER_DELAY:
+        if (hud_dirty)
+            draw_game_hud();
+        render_game_sprites(TRUE);
+        video_animate(frame_cnt);
+        if ((in_pressed & IN_RESET) || --over_timer == 0u)
+            enter_finale();
+        break;
+
+    case ST_FINALE:
+        update_finale();
+        break;
+    }
+}
+
 int main(bool hard)
 {
     (void)hard;
@@ -904,6 +951,7 @@ int main(bool hard)
     g_world.random_seed = true;
     memcpy(g_world.seed, g_save.last_seed, 4);
     enter_title();
+    uint8_t pal_owed = 0;
 
     for (;;) {
         video_commit();
@@ -923,7 +971,6 @@ int main(bool hard)
         screen_changed = FALSE;
         last_vint = now;
         frame_count++;
-        frame_cnt++;
 #ifdef PROFILE
         prof_vint = now;
 #endif
@@ -931,7 +978,6 @@ int main(bool hard)
 
         input_update();
         music_update();
-        sfx_update();
         if (test_dive) {
             start_dive();
             test_dive = 0;
@@ -944,38 +990,19 @@ int main(bool hard)
             test_goto = 0;
         }
 
-        switch (game_state) {
-        case ST_TITLE:
-            update_title();
-            if (game_state == ST_TITLE)
-                video_animate_title(frame_cnt);
-            break;
+        hunter_limit = (u16)(HUNTER_LINE + PAL_SLACK);
+        tick();
 
-        case ST_PLAY:
-            update_play();
-            video_animate(frame_cnt);
-            break;
-
-        case ST_CHART:
-            update_chart();
-            break;
-
-        case ST_QUIT_CONFIRM:
-            update_quit_confirm();
-            break;
-
-        case ST_OVER_DELAY:
-            if (hud_dirty)
-                draw_game_hud();
-            render_game_sprites(TRUE);
-            video_animate(frame_cnt);
-            if ((in_pressed & IN_RESET) || --over_timer == 0u)
-                enter_finale();
-            break;
-
-        case ST_FINALE:
-            update_finale();
-            break;
+        if (IS_PAL_SYSTEM && ++pal_owed >= 5u) {
+            u16 at = video_line();
+            if (screen_changed) {
+                pal_owed = 0;
+            } else if (at < PAL_EXTRA_LINE) {
+                pal_owed = (uint8_t)(pal_owed - 5u);
+                in_pressed = 0; /* seen already */
+                hunter_limit = (u16)(at + HUNTER_LINE);
+                tick();
+            }
         }
     }
     return 0;

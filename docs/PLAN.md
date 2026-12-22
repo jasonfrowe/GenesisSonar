@@ -24,7 +24,8 @@ and its `tools/seedlib.py` says which cave a seed makes.
 - **The same cave for the same number.** Cave 0427 here is cave 0427 on the
   Atari 7800 and the Picocomputer. A test proves it against S78's `seedlib.py`.
 - **The same game.** Physics, air (5 minutes), hunter, decoys and fade keep
-  RPS's numbers. Both run at 60 frames a second, so no retiming on NTSC.
+  RPS's numbers. Both run at 60 frames a second, so no retiming on NTSC. PAL has 50 frames a second and
+  takes six steps in five of them, so the game and its music keep the same pace.
 - Extras that change the game come after the port, as separate decisions.
 
 ## Screen: 320x224 instead of 320x240
@@ -154,8 +155,8 @@ HANDOFF.md updated.
    quit box, finale, best dive and last cave in battery RAM.
 4. **Sound** (done). The layer test first, then the tracks, the PCM effects and the PSG's
    live sounds. Checked by recording. The user masters the `.fur` files.
-5. **Release.** Web player on GitHub Pages (done), real
-   hardware, a second emulator, PAL, README pictures, the manual.
+5. **Release.** Web player on GitHub Pages, PAL and the manual (done); real
+   hardware, a second emulator, README pictures.
 
 ## The HUD
 

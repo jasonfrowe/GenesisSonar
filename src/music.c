@@ -70,6 +70,8 @@ void music_update(void)
         t -= len;
         bar++;
     }
-    if (t + 1 >= len)
+    /* Two before the bar line: a track takes a frame to start, and a PAL frame is
+     * 1.2 of the music's, so the one before it may be skipped. */
+    if (t + 2 >= len)
         start((uint8_t)((bar + 1u) & (BARS - 1)));
 }

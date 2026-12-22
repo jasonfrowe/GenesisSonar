@@ -2,6 +2,7 @@
 # Run a ROM headless in MAME with a scripted input file (see tools/emu/play.lua).
 #   tools/play.sh script.txt [out_dir]   -> out_dir/*.png, out_dir/play.txt, out_dir/emu.log
 # {symbol} in the script becomes that symbol's address, from the ELF (ELF=path, default out/rom.out).
+# SYS=megadriv plays it on a PAL console.
 # ROM=path overrides out/rom.bin. MAME_ARGS adds MAME options; HEADLESS=0 MAME_ARGS="-video bgfx" to watch.
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 [ -f "$ROOT/../sgdk-env.sh" ] && . "$ROOT/../sgdk-env.sh"
@@ -26,7 +27,7 @@ SNAP="$OUT/.snap"
 if [ "${HEADLESS:-1}" = 1 ]; then
   export SDL_VIDEODRIVER=dummy SDL_VIDEO_DRIVER=dummy SDL_AUDIODRIVER=dummy SDL_AUDIO_DRIVER=dummy
 fi
-PLAY_SCRIPT="$SCRIPT" PLAY_DIR="$OUT" mame genesis -ctrl1 md6button -cart "$ROMFILE" \
+PLAY_SCRIPT="$SCRIPT" PLAY_DIR="$OUT" mame "${SYS:-genesis}" -ctrl1 md6button -cart "$ROMFILE" \
   -window -nomaximize -video none -sound none -nothrottle -seconds_to_run 600 -skip_gameinfo -nomouse \
   -snapshot_directory "$SNAP" -cfg_directory "$OUT/.cfg" -nvram_directory "${NVRAM:-$OUT/.nvram}" \
   -autoboot_script "$ROOT/tools/emu/play.lua" $MAME_ARGS > "$OUT/emu.log" 2>&1

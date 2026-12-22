@@ -271,6 +271,7 @@ bool sonar_prize_got(uint8_t id);
 
 void hunter_init(void);
 void hunter_tick(void);
+extern u16 hunter_limit;
 void hunter_hear_sub(void);
 void hunter_hear_decoy(uint16_t wx, uint8_t wy);
 void hunter_respawn(void);

@@ -23,10 +23,12 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
   the top of `tools/emu/play.lua`; `{symbol}` becomes its address, `{symbol}+14` adds a decimal offset.
   Pokes are hex. Look at the PNGs.
 - Tests, before every commit (run them at once, seconds each): `python3 tests/mechanics.py [name...]` (the rules of
-  the dive, and 0 lag frames), `python3 tests/cave_parity.py [seeds]` (the caves match the 7800's);
+  the dive, and 0 lag frames), `python3 tests/cave_parity.py [seeds]` (the caves match the 7800's),
+  `python3 tests/pal.py` (the same pace and no lag on a PAL console);
   `tests/*.txt` for `play.sh`, each saying what to expect at its top.
 - A play script starts on the title: `30 poke {test_dive} 01` dives into cave 0427, ready by frame 170.
   `NVRAM=dir tools/play.sh` keeps the battery RAM between runs.
+- `SYS=megadriv tools/play.sh ...` plays on a PAL console: 50 frames a second.
 - `PROFILE=1 tools/build.sh`, then peek `{prof_slow}`: what the slowest frames spent, part by part (main.c).
 - Web: every push to main builds the ROM in CI (`tools/setup_linux.sh`, cached) and publishes `web/index.html`
   (EmulatorJS, keys there) + `rom.bin` to https://jasonfrowe.github.io/GenesisSonar/.
@@ -39,6 +41,8 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
 ## Layout
 - `src/` the game; `src/boot/` ROM header (edit `rom_head.c`). `tools/` build, play, setup; `tests/` play scripts.
 - `gtools/import_rps.py [--preview out/preview]` → `src/gen/` and `res/*.bin` (committed; never edit by hand).
+- `docs/manual/manual.html` the manual; `gtools/make_manual.py [--shots]` its pictures and PDF. After a change to
+  a screen, a control or a rule: edit it, run with `--shots`, look at the pages.
 - `src/video.c` is the VDP side: VRAM layout, planes and sprite slots are at the top of `video.h`.
 - `src/music.c` (XGM2 tracks and mixes), `src/sfx.c` (samples on PCM channels 2 and 3, RPS's priorities).
 
@@ -50,7 +54,7 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
 - Effects: `../GenesisGammaForce/.venv/bin/python gtools/generate_sfx.py` (needs numpy) → `res/sfx/`,
   `res/samples.res`, `src/gen/sfx_table.h`.
 - `../GenesisGammaForce/.venv/bin/python tests/music.py` after any change to sound: records the ROM and checks it;
-  the recordings are `out/music/*.wav`.
+  the recordings are `out/music/*.wav`. `SYS=megadriv` before it does the same on PAL (`out/music_pal`).
 
 ## Porting
 - Port RP6502_Sonar's C module by module, keeping its names, structure and comments; change only what
@@ -61,6 +65,9 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
   in per-frame code.
 - Test-only globals read by play scripts must be `volatile` (LTO drops unread ones).
 - Never regenerate a music track once the user has mastered its `.fur`: it overwrites their work.
+
+- One step of the game is `tick()` in main.c, 60 a second. PAL takes a second one in every fifth frame, so count
+  time in `tick()`, never in the main loop, and allow for a step that starts late (`PAL_SLACK`, `hunter_limit`).
 
 ## Conventions
 - Commit style: one-line imperative subject naming the area ("Hunter: ...", "Tools: ..."), prose body on why.

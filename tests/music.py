@@ -14,8 +14,10 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "out" / "music"
-FPS = 59.922751
+OUT = ROOT / "out" / ("music_pal" if os.environ.get("SYS") else "music")
+PAL = os.environ.get("SYS") == "megadriv"  # SYS=megadriv: on a PAL console, 50 frames a second
+FPS = 49.701460 if PAL else 59.922751
+BEAT = 18.75 * (FPS / 59.922751 if PAL else 1)  # frames from hat to hat, at most
 
 
 def record(name, lines, end):
@@ -73,22 +75,32 @@ def dive():
     x, rate, tracks = record("dive", lines, 2900)
     on = onsets(x[int(200 / FPS * rate):], rate) + 200
     print("dive: tracks", tracks)
-    # hats fall on multiples of two rows: 18.75 frames
-    grid = 18.75
-    # The beat most strikes agree on: the recording's clock is a little off the frames', and the hunter's far
-    # pings have some hiss too. A change that came early or late would put the strikes after it off this beat.
-    off = lambda b, p: np.abs((on - p + b / 2) % b - b / 2)
-    b, p = max(((b, p) for b in np.arange(18.70, 18.90, 0.002) for p in np.arange(0, 18.8, 0.25)),
-               key=lambda bp: (off(*bp) < 1).sum())
-    good = off(b, p) < 1.5
-    print(f"  {len(on)} strikes, {good.sum()} of them within 1.5 frames of one beat")
+    # The hats fall 18.75 music frames apart. Each stretch between changes gets its own phase, all of them one
+    # beat, as the recording's clock is a little off the frames', and the hunter's far pings have some hiss too.
+    # A change that came early or late shows as a jump from one stretch's phase to the next's. On PAL a video frame
+    # is 1.2 of the music's, so a change can only be right to about a frame.
+    parts = [on[(on > a + 2) & (on < b)] for (a, _), (b, _) in zip(tracks, tracks[1:] + [(2890, 0)])]
+    off = lambda s, b, p: (s - p + b / 2) % b - b / 2
+
+    def phase(s, b):
+        err = np.abs(off(s[None, :], b, np.arange(0, b, 0.1)[:, None]))
+        n = (err < 1).sum(1)
+        return n.max(), 0.1 * np.flatnonzero(n == n.max())[np.argmin(np.minimum(err, 1).sum(1)[n == n.max()])]
+
+    beat = max(np.arange(BEAT * 0.997, BEAT * 1.012, 0.005), key=lambda b: sum(phase(s, b)[0] for s in parts))
+    fits = [phase(s, beat) for s in parts]
+    held = sum((np.abs(off(s, beat, p)) < 1.5).sum() for s, (_, p) in zip(parts, fits)) / sum(map(len, parts))
+    jumps = [round(float(off(q, beat, p)), 1) for (_, p), (_, q) in zip(fits, fits[1:])]
+    print(f"  {len(on)} strikes, {held:.0%} of them on a beat of {beat / FPS * 1000:.1f} ms; jumps at the changes: {jumps} frames")
     lev = []
     for (a, t), (b, _) in zip(tracks, tracks[1:] + [(2890, 0)]):
         s = x[int((a + 20) / FPS * rate):int((b - 5) / FPS * rate)]
         lev.append((t, round(rms(band(s, rate, 30, 180)), 1), round(rms(band(s, rate, 250, 3000)), 1)))
     print("  track, low dB, middle dB:", lev)
     assert len(tracks) == 5, "a mix is missing"
-    assert good.mean() > 0.9, "a change broke the beat"
+    assert held > 0.85, "no steady beat"
+    # one reading is good to about a frame (a masked strike moves it); a change 5 frames early reads 4 in each
+    assert np.mean(np.abs(jumps)) < 1.5 and max(map(abs, jumps)) < 2.5, "a change broke the beat"
     assert lev[2][2] > lev[1][2] > lev[0][2] and abs(lev[4][2] - lev[0][2]) < 2, "the mixes sound wrong"
 
 
