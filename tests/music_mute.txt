@@ -1,0 +1,6 @@
+# The sound driver's waits between key offs are lengthened at power on
+# (music.c's fix_mute): music_mute_fixed 04. Not 4: another SGDK, or its
+# driver has changed, and notes may hang over a change of music.
+# Run: tools/play.sh tests/music_mute.txt
+100 peek {music_mute_fixed} 1
+101 exit

@@ -15,6 +15,7 @@
 - Controls (the user's choice): **B** pings, dives and confirms; **A** is decoy, random cave, back; C chart; Start
   pauses, and there B resumes and C quits to the title.
 - Tests, all passing with 0 lag frames: `tests/mechanics.py` (14 checks), `tests/cave_parity.py` (28 caves), `tests/music.py`,
+  `music_mute.txt`,
   `crossing.txt`, `deep.txt`, `smoke.txt`, `screens.txt`. Most checks end their latest frame by line 155 of 262;
   `heavy` (a ping every 13 frames and a new screen every 40) reaches 190. A change of screen may run over: not counted as lag.
   - Hooks: `test_lit` (1: every wall lit, no fade), `test_dive` (1: a new dive in `g_world.seed`'s cave),
@@ -28,14 +29,17 @@
 
 ## Next
 1. The user is play testing (from 2026-12-22): take their findings first. On the real console: do the faint greens
-   show, does the battery RAM keep the best dive, does any note hang (the risk there is DMA stalling the Z80: see
-   main.c's comment)? They are to read the manual too: much of its new wording is not theirs.
+   show, does the battery RAM keep the best dive, does any note hang as the music or its mix changes (fixed 2026-12-22, see
+   Notes; the other risk is DMA stalling the Z80: main.c's comment)? They are to read the manual too: much of its new wording is not theirs.
    Then they may master the three `.fur` files.
 2. After that, a release (docs/PLAN.md, milestone 5): a second emulator, README pictures, a tag with the ROM and manual.
 
 ## Notes
 - Dive and Hunt, as RP6502_Sonar ships them, are not what its `tools/gen_music.py` makes now. Their notes are
   in its history: `git show 8fe5ad6:tools/gen_music.py` (`build_dive`, `build_hunt`).
+- XGM2's mute writes its key offs closer together than the YM2612's scan (18.8 us), so 1 in 6 was lost and a held
+  note rang on into the next track or mix. MAME doesn't model it; Nuked-OPN2 does, fed MAME's register writes with
+  their times. music.c's `fix_mute()`, the same as GenesisGammaForce's, lengthens the waits in the Z80's RAM. SGDK is not changed.
 - Battery RAM: odd bytes from 0x200001, declared in `rom_head.c`.
 - SGDK's `SYS_getCPULoad()` is a mean over 8 frames and hides peaks: use `frame_end_max` or `prof_slow`.
 - Pokes in play scripts are hex. A peek's size must match the variable. Offsets of `g_son` and `g_hun` fields
