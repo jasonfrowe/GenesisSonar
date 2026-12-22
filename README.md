@@ -11,7 +11,9 @@ before your air runs out. Something else is down there, and it hears every ping.
 
 **Play it in the browser:** https://jasonfrowe.github.io/GenesisSonar/ (built from `main` on every push)
 
-**Status:** the whole game plays, with music and sound. Not yet tested on real hardware.
+**[The manual](docs/manual/Sonar_Genesis_Manual_5x7.pdf)** (a 5 x 7 inch booklet, 16 pages)
+
+**Status:** the whole game plays, with music and sound, at the same speed on NTSC and PAL. Not yet tested on real hardware.
 
 ## Controls
 
@@ -32,6 +34,9 @@ Use GCC 13: GCC 16 miscompiles SGDK's Z80 driver upload, and the game has no sou
 
 The rooms and art come from RP6502_Sonar, beside this repo's parent folder in `rp6502/`:
 `python3 gtools/import_rps.py` writes `src/gen/` and `res/*.bin`. They are committed, so a build doesn't need it.
+
+The manual is `docs/manual/manual.html`. `python3 gtools/make_manual.py` prints it to PDF with Google Chrome (macOS);
+`--shots` first takes its pictures again from `out/rom.bin`.
 
 ## License
 

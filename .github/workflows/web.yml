@@ -34,6 +34,7 @@ jobs:
         run: |
           mkdir -p _site
           cp web/index.html out/rom.bin _site/
+          cp docs/manual/Sonar_Genesis_Manual_5x7.pdf _site/manual.pdf
       - uses: actions/upload-artifact@v4
         with:
           name: rom

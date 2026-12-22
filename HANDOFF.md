@@ -1,4 +1,4 @@
-# Handoff — 2026-12-22 (milestone 4 done: the whole game, with sound)
+# Handoff — 2026-12-22 (the whole game, NTSC and PAL, with its manual; not released)
 
 ## State
 - Title, dive, sector chart, quit box, finale, and the best dive and last cave in battery RAM (`save.c`).
@@ -19,6 +19,10 @@
   every 13 frames and a new screen every 40) reaches 216. A change of screen may run over: not counted as lag.
   - Hooks: `test_lit` (1: every wall lit, no fade), `test_dive` (1: a new dive in `g_world.seed`'s cave),
     `test_goto` (a screen's number + 1).
+- PAL (`tests/pal.py`, MAME's `megadriv`): `tick()` runs six times in five frames, the music at its own speed. 0 lag
+  frames; `heavy` reaches 273 of 313. The picture is 224 lines, so a PAL TV shows borders above and below.
+- A change of mix starts two music frames before the bar line (music.c), which puts it within a frame or so on both.
+- The manual: `docs/manual/`, from RP6502_Sonar's. CI puts it beside the web player as `manual.pdf`.
 - Web player: https://jasonfrowe.github.io/GenesisSonar/, built and published by CI on every push to main
   (`.github/workflows/web.yml`, `web/index.html`), as GenesisGammaForce's is.
 
@@ -26,7 +30,7 @@
 1. The user plays it with sound, best on the real console: do the faint greens show, does the battery RAM keep
    the best dive, does any note hang (the risk there is DMA stalling the Z80: see main.c's comment)? Then
    they may master the three `.fur` files.
-2. Milestone 5 (docs/PLAN.md): PAL, the manual, a release (the web player is done).
+2. After that, a release (docs/PLAN.md, milestone 5): a second emulator, README pictures, a tag with the ROM and manual.
 
 ## Notes
 - Dive and Hunt, as RP6502_Sonar ships them, are not what its `tools/gen_music.py` makes now. Their notes are
