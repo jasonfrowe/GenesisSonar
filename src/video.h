@@ -98,9 +98,7 @@ void ui_draw_air_bar(uint8_t col, uint8_t row, uint8_t cells, uint8_t air, uint8
 void ui_draw_logo(uint8_t col0, uint8_t row0);
 void ui_line(uint8_t col, uint8_t row, uint8_t n); /* a dashed green rule */
 
-/* Backdrops on plane B. The HUD has two looks to choose from (hud_style): 0
- * is black with a rule over the instruments, 1 a flat navy strip. */
-extern volatile uint8_t hud_style;
+/* Backdrops on plane B. */
 void hud_bg_init_game(void);
 void hud_bg_init_chart(void);
 #define QUIT_ROW 8 /* the quit box: 11 rows */

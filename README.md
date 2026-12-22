@@ -9,8 +9,7 @@ You steer a small submarine through a cave you can't see. A sonar ping lights th
 then they fade back into the dark. Find 40 gold prizes across 100 screens and bring them to the surface
 before your air runs out. Something else is down there, and it hears every ping.
 
-**Status:** the whole game plays, from the title to the end of a dive, with the sector chart and the best dive
-kept in battery RAM. All sound is still to come.
+**Status:** the whole game plays, with music and sound. Not yet tested on real hardware.
 
 ## Controls
 

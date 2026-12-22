@@ -37,7 +37,17 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
 - `src/` the game; `src/boot/` ROM header (edit `rom_head.c`). `tools/` build, play, setup; `tests/` play scripts.
 - `gtools/import_rps.py [--preview out/preview]` → `src/gen/` and `res/*.bin` (committed; never edit by hand).
 - `src/video.c` is the VDP side: VRAM layout, planes and sprite slots are at the top of `video.h`.
-- To come, as in GenesisGammaForce: `music/fur/` Furnace modules, `res/music`, `res/sfx`.
+- `src/music.c` (XGM2 tracks and mixes), `src/sfx.c` (samples on PCM channels 2 and 3, RPS's priorities).
+
+## Sound
+- Tunes: `music/fur/{Title,Dive,Hunt}.fur`, the user's to master in Furnace. After an edit:
+  `python3 gtools/generate_music.py --export dive`, then `tools/build.sh`, which recuts the mixes
+  (`gtools/make_mixes.py` → `res/music/mix/`). Without `--export` it makes the .fur anew, and refuses if there
+  is one. Dive and Hunt stay four bars of 150 and 96 frames, one part to a channel, FM6 empty.
+- Effects: `../GenesisGammaForce/.venv/bin/python gtools/generate_sfx.py` (needs numpy) → `res/sfx/`,
+  `res/samples.res`, `src/gen/sfx_table.h`.
+- `../GenesisGammaForce/.venv/bin/python tests/music.py` after any change to sound: records the ROM and checks it;
+  the recordings are `out/music/*.wav`.
 
 ## Porting
 - Port RP6502_Sonar's C module by module, keeping its names, structure and comments; change only what

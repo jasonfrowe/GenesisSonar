@@ -16,7 +16,7 @@ and its `tools/seedlib.py` says which cave a seed makes.
 | `main.c` (states, HUD, title, chart, quit box, finale) | Structure kept; screen rows and button names change |
 | `video.c`, `xram.h` | Rewritten for the VDP behind the same functions (`cave_set_cell`, `ui_str`, `spr_place`...) |
 | `input.c` | Rewritten: SGDK joypad, same `IN_*` bits |
-| `music.c`, `sfx.c`, `opl.c`, `vgm.c` | Rewritten: XGM2, PCM effects, and the PSG for the live sounds |
+| `music.c`, `sfx.c`, `opl.c`, `vgm.c` | Rewritten: XGM2 and PCM effects |
 | `save.c` | Rewritten: battery RAM |
 
 ## Principles
@@ -104,30 +104,20 @@ choice). Every action fits the 3-button pad. The on-screen hints change to match
 
 ## Sound
 
-**Music.** Three tracks, for the YM2612 and PSG noise, made as Furnace modules
-and played by XGM2, with FM6 left free for PCM effects.
-- Title: RPS's composed track (style 9, seed 4270; 86 seconds), through
-  GenesisGammaForce's `gtools/musicgen` arranger.
-- Dive (10 seconds) and Hunt (6.4 seconds) are hand-written four-bar loops, not
-  composed ones. Their notes are in RPS's git history: `git show
-  8fe5ad6:tools/gen_music.py`. The `gen_music.py` there now makes a different
-  Dive and Hunt, which were tried and reverted: don't use it for these two.
+**Music.** Three tunes, for the YM2612 and PSG noise, as Furnace modules, played by XGM2. FM6 is left free
+for the effects, and the PSG's tones for parts the user may add.
+- Title: RPS's own `Title.fur`, arranged as GenesisGammaForce's tunes are.
+- Dive (10 seconds) and Hunt (6.4) are hand-written four-bar loops. Their notes are in RPS's git history: `git
+  show 8fe5ad6:tools/gen_music.py`; the `gen_music.py` there now makes others, tried and reverted. Their OPL2
+  patches are converted, and measure close to the originals in pitch, brightness and balance.
 
-**Layers.** RPS adds instruments as the sub goes deeper or the hunter closes in,
-by muting OPL2 channels. XGM2 has no call to mute one channel. So each layer mix
-is its own short track: Dive x3, Hunt x3, Title: 7 tracks.
-- Dive changes mix on the next bar line, so the join stays on the beat.
-- Hunt starts at once, as a warning should.
-- `XGM2_play` restarts a track, so a mix change goes back to bar 1. On four-bar
-  loops that should pass; milestone 4 tests it first. If it sounds wrong, the
-  fallback is one track per state without layers.
+**Layers.** RPS adds instruments as the sub goes deeper or the hunter closes in, by muting OPL2 channels, which
+XGM2 can't do. So each mix is a track with only its channels, cut four times, to start at each bar: a change
+waits for the bar line and goes on with the next bar. `tests/music.py` shows that the beat carries through.
 
-**Effects.** RPS has 15 streamed effects and four live ones.
-- Streamed: rendered from their OPL2 registers to PCM by GenesisGammaForce's
-  `opl2render`, on XGM2's PCM channels 2 (sub) and 3 (hunter), same priorities.
-- Live (cave echo pitched by distance, chase clicks, bubbles, low-air pip): on
-  the PSG's three tone channels, written from the 68000. The music leaves those
-  free. The echo keeps its pitch by distance and its loudness by walls hit.
+**Effects.** RPS's 15 and its live ones (echoes by distance and loudness, clicks, bubbles, the air pip) are all
+samples made from its OPL2 registers, on XGM2's PCM channels 2 (sub) and 3 (hunter), with RPS's priorities. The
+plan was the PSG for the live ones, but its tones don't go as low as the echoes.
 
 ## Traps in the port
 
@@ -162,7 +152,7 @@ HANDOFF.md updated.
      a screen change together.
 3. **Around the dive** (done). Title with the scope, logo and cave number, sector chart,
    quit box, finale, best dive and last cave in battery RAM.
-4. **Sound.** The layer test first, then the tracks, the PCM effects and the PSG's
+4. **Sound** (done). The layer test first, then the tracks, the PCM effects and the PSG's
    live sounds. Checked by recording. The user masters the `.fur` files.
 5. **Release.** Web player on GitHub Pages (GenesisGammaForce's workflow), real
    hardware, a second emulator, PAL, README pictures, the manual.
@@ -172,7 +162,7 @@ HANDOFF.md updated.
 RPS's steel console was too much in 40 lines instead of its 56 (the user, 2026-12-22). Now: one line of
 instruments below, as on the 7800, and a line above that is empty unless there is something to say. Its colour
 says how bad it is, in place of RPS's LED and threat tag. The depth's name and cave number are left to the
-chart. Two backdrops to choose from, black or navy: `hud_style`, C on the title. The other goes once chosen.
+chart. The backdrop is black (the user's choice, over navy).
 
 ## After the port (to decide then)
 
@@ -186,5 +176,3 @@ chart. Two backdrops to choose from, black or navy: `hud_style`, C on the title.
   Emulators and TVs differ there, and too dark would hide the fading walls. Try
   the fade on a real console as soon as milestone 2 plays, not at release.
 - **Merged sprite palettes** may flatten the sub or gems: compare side by side.
-- **Music layers** by separate tracks are the one part of the sound design not yet
-  proven.

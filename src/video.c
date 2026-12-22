@@ -312,8 +312,6 @@ void ui_line(uint8_t col, uint8_t row, uint8_t n)
 /* Backdrops                                                          */
 /* ------------------------------------------------------------------ */
 
-volatile uint8_t hud_style;
-
 /* n cells from col on: one tile, but for the two at the ends. */
 static void bg_row(u8 row, u8 col, u8 n, u8 left, u8 mid, u8 right)
 {
@@ -324,27 +322,17 @@ static void bg_row(u8 row, u8 col, u8 n, u8 left, u8 mid, u8 right)
     VDP_setTileMapDataRow(BG_B, row_buf, row, col, n, CPU);
 }
 
-/* RPS's icons are drawn on the well's navy (colour 12): black in style 0. */
-static void well_color(void)
-{
-    PAL_setColor(12, hud_style ? pal_ui[12] : 0);
-}
-
 void hud_bg_init_game(void)
 {
-    u8 mid = hud_style ? UI_WELL : UI_BLACK;
-    u8 top = hud_style ? UI_EDGE : UI_LINE;
-    well_color();
     bg_row(0, 0, MAP_COLS, UI_BLACK, UI_BLACK, UI_BLACK);
     bg_row(1, 0, MAP_COLS, UI_BLACK, UI_BLACK, UI_BLACK);
-    bg_row(ROW_INST - 1, 0, MAP_COLS, top, top, top);
-    bg_row(ROW_INST, 0, MAP_COLS, mid, mid, mid);
-    bg_row(ROW_INST + 1, 0, MAP_COLS, mid, mid, mid);
+    bg_row(ROW_INST - 1, 0, MAP_COLS, UI_LINE, UI_LINE, UI_LINE);
+    bg_row(ROW_INST, 0, MAP_COLS, UI_BLACK, UI_BLACK, UI_BLACK);
+    bg_row(ROW_INST + 1, 0, MAP_COLS, UI_BLACK, UI_BLACK, UI_BLACK);
 }
 
 void hud_bg_init_chart(void)
 {
-    well_color();
     for (u8 r = 0; r < FULL_ROWS; r++)
         bg_row(r, 0, MAP_COLS, UI_WELL, UI_WELL, UI_WELL);
 }

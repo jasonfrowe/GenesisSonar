@@ -1,11 +1,10 @@
-# Handoff — 2026-12-22 (milestone 3 done: the whole game, without sound)
+# Handoff — 2026-12-22 (milestone 4 done: the whole game, with sound)
 
 ## State
 - Title, dive, sector chart, quit box, finale, and the best dive and last cave in battery RAM (`save.c`).
-  Not yet: all sound.
-- The HUD is this port's own (docs/PLAN.md, "The HUD"). **The user has yet to choose** its backdrop: black
-  (`hud_style` 0) or navy (1); C on the title switches. Then remove the other, the switch in `update_title()`,
-  and the tiles in `import_rps.py` that go unused.
+- The HUD is this port's own, on black (docs/PLAN.md, "The HUD").
+- Sound (docs/PLAN.md, "Sound"): three tunes, 24 mixes cut from two of them, 85 samples. ROM 512 KB. Music
+  is at 70 of 100 (`MUSIC_VOLUME`, music.c): a ping stands 13 dB over it; RP6502_Sonar's stood 18.
 - `sonar.c`, `hunter.c`, `decoy.c`, `world.c`, `math_fixed.c` and most of `main.c` are RP6502_Sonar's. What is
   different, and why, is in comments. Mostly speed, with the same results:
   - the ping's ray loop by pointers and a table of directions; `world_cell_open()` reads the room itself;
@@ -14,18 +13,18 @@
   - Two fixes: the HUNT! light blinks (RPS's never lit on the periodic redraw), and the threat tag follows the hunter's state.
 - `video.c`: planes, sprites, text. Text is drawn in RAM and goes up in the vblank, as cave rows do. Writing
   `cave_map` directly needs `cave_mark_row()`; `cave_set_cell()` needs nothing.
-- `sfx.h` has RP6502_Sonar's sound calls as empty functions, called in the right places already.
 - Controls (the user's choice): **B** pings, dives and confirms; **A** is decoy, random cave, back; C chart; Start.
-- Tests, all passing with 0 lag frames: `tests/mechanics.py` (14 checks), `tests/cave_parity.py` (28 caves),
+- Tests, all passing with 0 lag frames: `tests/mechanics.py` (14 checks), `tests/cave_parity.py` (28 caves), `tests/music.py`,
   `crossing.txt`, `deep.txt`, `smoke.txt`, `screens.txt`. A normal frame ends by line 130 of 262; `heavy` (a ping
   every 13 frames and a new screen every 40) reaches 216. A change of screen may run over: not counted as lag.
   - Hooks: `test_lit` (1: every wall lit, no fade), `test_dive` (1: a new dive in `g_world.seed`'s cave),
     `test_goto` (a screen's number + 1).
 
 ## Next
-1. The user picks the HUD's backdrop, and plays it, best on the real console: do the faint greens show, and does
-   the battery RAM keep the best dive?
-2. Milestone 4 (docs/PLAN.md): sound.
+1. The user plays it with sound, best on the real console: do the faint greens show, does the battery RAM keep
+   the best dive, does any note hang (the risk there is DMA stalling the Z80: see main.c's comment)? Then
+   they may master the three `.fur` files.
+2. Milestone 5 (docs/PLAN.md): the web player, PAL, the manual, a release.
 
 ## Backlog
 - Web player: GenesisGammaForce's `.github/workflows/web.yml` and `web/index.html`, once there is a game to

@@ -4,6 +4,7 @@
 #include "input.h"
 #include "math_fixed.h"
 #include "save.h"
+#include "music.h"
 #include "sfx.h"
 #include "video.h"
 #include "world.h"
@@ -203,11 +204,18 @@ static void draw_game_hud(void)
 
 static void update_music_director(void)
 {
-    /* RPS also picks the music and its layers here (milestone 4). */
     if (g_hun.state == HS_CHASE || g_hun.state == HS_HUNT)
         hunt_linger = 30u; /* 30 * 4 = 120 frames (2 seconds) */
     else if (hunt_linger > 0u && --hunt_linger == 0u)
         hud_dirty = TRUE;
+
+    /* More instruments the nearer the hunter, or the deeper the sub */
+    if (hunt_linger > 0u) {
+        uint8_t d = hunter_dist_to_sub(NULL, NULL);
+        music_play(MUS_HUNT, (d < 16u) ? 2u : ((d < 32u) ? 1u : 0u));
+    } else {
+        music_play(MUS_DIVE, (g_son.sy <= 2u) ? 0u : ((g_son.sy <= 5u) ? 1u : 2u));
+    }
 }
 
 static void trigger_dive_end(uint8_t why)
@@ -221,6 +229,7 @@ static void trigger_dive_end(uint8_t why)
         sfx_player(SFX_VICTORY, 9u);
         set_ticker(UI_GREEN, "ALL 40 PRIZES HOME! WELL DONE!", 160u);
     } else {
+        music_stop();
         sfx_enemy(SFX_CAUGHT, 9u);
         set_ticker(UI_RED, why == END_CAUGHT ? "SOMETHING IN THE DARK FOUND YOU!" : "OUT OF AIR! THE DIVE IS OVER!", 160u);
     }
@@ -400,6 +409,7 @@ static void start_dive(void)
     new_record = FALSE;
     hunt_linger = 0u;
     click_cd = 0u;
+    music_play(MUS_DIVE, 0u);
     set_ticker(UI_WHITE, "B:PING  A:DECOY  C:CHART", 240u);
     show_game();
 }
@@ -554,6 +564,7 @@ static void enter_title(void)
     ui_center(7, "A PING IN THE DARK");
     ui_line(4, 19, 32);
     title_draw_cave_line();
+    music_play(MUS_TITLE, 0u);
 
     char bbuf[] = "BEST DIVE:  0 OF 40";
     put_2(&bbuf[11], g_save.best_dive);
@@ -629,13 +640,6 @@ static void update_title(void)
     if ((t_hint == 0u && (frame_cnt & 31u) == 0u) || t_hint != t_hint_last) {
         title_draw_hint(t_hint);
         t_hint_last = t_hint;
-    }
-
-    /* Until the user has chosen: C changes the HUD's look (video.h). */
-    if (in_pressed & IN_CHART) {
-        hud_style ^= 1u;
-        ui_color(UI_WHITE);
-        ui_center(20, hud_style ? "HUD: NAVY STRIP" : "HUD: BLACK");
     }
 
     /* Cave seed editing controls */
@@ -818,6 +822,9 @@ static void update_quit_confirm(void)
 static void enter_finale(void)
 {
     game_state = ST_FINALE;
+    sfx_stop_all();
+    if (end_reason == END_WIN)
+        music_play(MUS_TITLE, 0u);
     if (g_son.back > g_save.best_dive) {
         g_save.best_dive = g_son.back;
         new_record = true;
@@ -892,6 +899,8 @@ int main(bool hard)
     video_init();
     world_init();
     save_load();
+    music_init();
+    sfx_init();
     g_world.random_seed = true;
     memcpy(g_world.seed, g_save.last_seed, 4);
     enter_title();
@@ -903,6 +912,10 @@ int main(bool hard)
         u16 l = video_line();
         if (game_state == ST_PLAY && !screen_changed && vint_count == last_vint && l > frame_end_max)
             frame_end_max = l;
+        /* On a console a DMA can stall a Z80 that is reading the cartridge, and
+         * its notes hang (GenesisGammaForce's; MAME doesn't show it). SGDK can
+         * let it off first, for a few lines: only for the big ones. */
+        Z80_setForceDelayDMA(DMA_getQueueTransferSize() > 1024);
         SYS_doVBlankProcess();
         u16 now = vint_count;
         if (!screen_changed)
@@ -917,6 +930,8 @@ int main(bool hard)
         PROF(PF_START);
 
         input_update();
+        music_update();
+        sfx_update();
         if (test_dive) {
             start_dive();
             test_dive = 0;

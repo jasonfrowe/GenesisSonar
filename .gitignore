@@ -13,5 +13,5 @@ res/*.d
 /nvram/
 /snap/
 # rescomp output (regenerated each build)
-res/resources.h
+res/*.h
 music/scratch/

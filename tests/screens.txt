@@ -1,6 +1,6 @@
-# The title, sector chart, quit box and finale, and both looks of the HUD. Look at the pictures.
+# The title, sector chart, quit box and finale. Look at the pictures.
 # States: 0 title, 1 play, 2 chart, 3 quit box, 4 over, 5 finale.
-40 snap title1
+60 snap title1
 90 snap title2
 100 tap P1 Right
 120 tap P1 Up
@@ -23,7 +23,6 @@
 355 tap P1 C
 375 peek {game_state} 1
 375 snap back
-380 poke {hud_style} 01
 385 poke {g_world}+605 01 01 01 00 01 01 01 01 01 01 00 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01
 385 tap P1 C
 400 snap chart1

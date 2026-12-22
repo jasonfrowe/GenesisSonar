@@ -145,7 +145,7 @@ def art(rps, preview):
     for n, c in zip(("shallow", "mid", "deep"), caves):
         print(f"  cave {n}: {len(set(c[1:12]))} of 11 colours distinct")
     ui = [quant(c) for c in P["PAL_HUD"]]
-    ui[12] = (0, 0, LEVEL[1])  # the console's wells: they round to black, the cave's colour beside them
+    ui[12] = (0, 0, 0)  # the wells and the icons' ground: the HUD is black (the user's choice)
 
     cave_tiles = g.make_cave_tiles()
     ui_tiles, ids, logo = g.make_ui_tiles()
@@ -153,7 +153,7 @@ def art(rps, preview):
     for i in range(ids["UI_LOGO_BASE"], len(ui_tiles)):
         ui_tiles[i] = remap(ui_tiles[i], [0, 5, 4, 3] + [0] * 12)
     # Not RPS's: the HUD's backdrops for this screen, all opaque so that they hide stray sprites.
-    for name, rows in (("UI_BLACK", [15] * 8), ("UI_LINE", [15, 15, 13] + [15] * 5), ("UI_EDGE", [15, 14, 13] + [12] * 5)):
+    for name, rows in (("UI_BLACK", [15] * 8), ("UI_LINE", [15, 15, 13] + [15] * 5)):
         ids[name] = len(ui_tiles)
         ui_tiles.append([[p] * 8 for p in rows])
     # RP6502_Sonar colours text by changing the palette per band of lines. Here the font (tiles
