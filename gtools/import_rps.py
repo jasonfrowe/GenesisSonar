@@ -4,7 +4,7 @@
   python3 gtools/import_rps.py [--rps PATH] [--preview out/preview]
 
 Writes (all committed; never edit by hand):
-  res/rooms.bin, res/room_solid.bin   the room library's cells, and its 1-bit solid map
+  res/rooms.bin                       the room library's cells
   src/gen/world_data.c/.h             room tables and the hunter's waypoints
   src/gen/art.c/.h                    tiles, sprites and the four palettes
 
@@ -115,8 +115,7 @@ def c_u16(name, vals):
 
 
 def world(rps):
-    for f in ("rooms.bin", "room_solid.bin"):
-        (ROOT / "res" / f).write_bytes((rps / "data" / f).read_bytes())
+    (ROOT / "res" / "rooms.bin").write_bytes((rps / "data" / "rooms.bin").read_bytes())
     for f in ("world_data.h", "world_data.c"):
         lines = (rps / "src" / "gen" / f).read_text().splitlines()
         text = "\n".join([NOTE] + lines[1:]) + "\n"

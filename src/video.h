@@ -25,10 +25,11 @@
 #define ROW_INST   25 /* instruments */
 #define ROW_TICK   26 /* ticker */
 
-/* Tiles in VRAM: all of them stay resident. */
-#define VT_CAVE    TILE_USER_INDEX
-#define VT_UI      (VT_CAVE + CAVE_TILES_N)
-#define VT_FONT    (VT_UI + UI_TILES_N) /* the font again in each colour of ui_color_t */
+/* Tiles in VRAM: all of them stay resident. The cave's start at a multiple of
+ * 256: the low byte of a cell is then its code in cave_map (cells_from_map()). */
+#define VT_UI      TILE_USER_INDEX /* 184 */
+#define VT_CAVE    256
+#define VT_FONT    (VT_CAVE + CAVE_TILES_N) /* the font again in each colour of ui_color_t */
 #define VT_SPR     (VT_FONT + FONT_TILES_N)
 
 typedef enum { UI_WHITE, UI_CYAN, UI_GOLD, UI_RED, UI_GREEN } ui_color_t;
@@ -46,8 +47,19 @@ typedef enum { UI_WHITE, UI_CYAN, UI_GOLD, UI_RED, UI_GREEN } ui_color_t;
 
 extern uint8_t cave_map[CAVE_ROWS][MAP_COLS];
 
+/* How late the frame is: the line, counted from the start of the vblank (262
+ * a frame). The VDP's counter runs 224-234, jumps back to 229, then wraps to
+ * 0 for the display (NTSC). */
+static inline u16 video_line(void)
+{
+    u8 v = (u8)GET_VCOUNTER;
+    return v >= 224 ? (u16)(v - 224) : (u16)(v + 38);
+}
+
 void video_init(void);
 void video_set_cave_depth(uint8_t row_depth);
+/* The shimmer of the surface, while the game is played. */
+void video_animate(uint8_t frame);
 /* Queues what changed for the next vblank. */
 void video_commit(void);
 
@@ -56,16 +68,20 @@ void video_commit(void);
 void cave_mark_row(uint8_t row);
 void cave_mark_all(void);
 void cave_set_cell(uint8_t cx, uint8_t cy, uint8_t code);
+/* The same, unchecked, for the ping: `at` is cy * MAP_COLS + cx. */
+void cave_put(uint16_t at, uint8_t cy, uint8_t code);
 
 /* Place a frame of a sheet of gen/art.h (SPR(SUB, frame, hflip)) with its
  * middle at (x, y). */
-#define SPR(sheet, frame, hflip) \
-    TILE_ATTR_FULL(sheet##_PAL, FALSE, FALSE, hflip, VT_SPR + sheet##_TILE + (frame) * sheet##_STEP), sheet##_SIZE
+#define SPR_ATTR(sheet, frame, hflip) \
+    TILE_ATTR_FULL(sheet##_PAL, FALSE, FALSE, hflip, VT_SPR + sheet##_TILE + (frame) * sheet##_STEP)
+#define SPR(sheet, frame, hflip) SPR_ATTR(sheet, frame, hflip), sheet##_SIZE
 void spr_place(uint8_t idx, uint16_t attr, uint8_t size, int16_t x, int16_t y);
 void spr_hide(uint8_t idx);
 void spr_hide_all(void);
 
-/* Text and icons on plane A */
+/* Text and icons on plane A. They are drawn into RAM and go to VRAM with
+ * video_commit(), so a row can be cleared and drawn again without a flicker. */
 void ui_color(ui_color_t c); /* of the text that follows */
 void ui_clear(void);
 void ui_clear_row(uint8_t row);
@@ -74,6 +90,7 @@ void ui_char(uint8_t col, uint8_t row, char ch);
 void ui_str(uint8_t col, uint8_t row, const char *s);
 void ui_center(uint8_t row, const char *s);
 void ui_num(uint8_t col, uint8_t row, uint16_t val, uint8_t width, bool zero_pad);
+void ui_draw_air_bar(uint8_t col, uint8_t row, uint8_t cells, uint8_t air, uint8_t air_max, bool low_blink);
 
 /* The console's steel on plane B */
 void hud_bg_init_game(void);

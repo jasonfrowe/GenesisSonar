@@ -22,8 +22,10 @@ in `docs/PLAN.md`: read it before writing game code. State and next steps: `HAND
   6-button pad, ~10× speed). Script format (`<frame> press|release|tap|snap|peek|poke|pc|exit`) is at
   the top of `tools/emu/play.lua`; `{symbol}` becomes its address, `{symbol}+14` adds a decimal offset.
   Pokes are hex. Look at the PNGs.
-- Tests: `python3 tests/cave_parity.py [seeds]` (the caves match the 7800's); `tests/*.txt` for `play.sh`,
-  each saying what to expect at its top.
+- Tests, before every commit (run them at once, seconds each): `python3 tests/mechanics.py [name...]` (the rules of
+  the dive, and 0 lag frames), `python3 tests/cave_parity.py [seeds]` (the caves match the 7800's);
+  `tests/*.txt` for `play.sh`, each saying what to expect at its top.
+- `PROFILE=1 tools/build.sh`, then peek `{prof_slow}`: what the slowest frames spent, part by part (main.c).
 - Never run MAME headless without `tools/play.sh` (or its SDL dummy-driver env + `-window`):
   it goes full screen over the user's display.
 - Interactive (only when asked): `mame genesis -ctrl1 md6button -cart out/rom.bin -window`.

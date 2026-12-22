@@ -152,7 +152,7 @@ HANDOFF.md updated.
    and the sub moving through the caves with the whole map lit.
    - Tests: cave parity with `seedlib.py` for 0427 and a spread of other seeds;
      the sub crosses screens and comes back; 0 lag frames.
-2. **The dive.** Pings, fade, engine glow, prizes, air, surface, the hunter,
+2. **The dive** (done). Pings, fade, engine glow, prizes, air, surface, the hunter,
    decoys, the console HUD and ticker. Game over by capture, by air, and by 40
    prizes home.
    - Tests: RPS's `tools/test_mechanics.py` as play scripts: the hunter never
@@ -166,6 +166,12 @@ HANDOFF.md updated.
    live sounds. Checked by recording. The user masters the `.fur` files.
 5. **Release.** Web player on GitHub Pages (GenesisGammaForce's workflow), real
    hardware, a second emulator, PAL, README pictures, the manual.
+
+## The HUD: to be redesigned
+
+The user finds the console odd at this size (2026-12-22): it is RPS's, squeezed from 56 lines into 40. To be
+made cleaner for 320x224, probably with milestone 3's screens. Sonar_7800's HUD is another reference.
+RPS stays the one to follow for the rest, above all for its sector chart.
 
 ## After the port (to decide then)
 

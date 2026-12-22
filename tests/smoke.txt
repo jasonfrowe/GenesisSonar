@@ -7,6 +7,6 @@
 230 release P1 Left
 260 snap end
 260 peek {lag_frames} 2
-260 peek {cpu_peak} 2
+260 peek {frame_end_max} 2
 260 peek {frame_count} 2
 261 exit

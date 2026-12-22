@@ -15,7 +15,7 @@ uint8_t world_screens_apart(uint8_t s1, uint8_t s2);
 /* Hunter navigation helpers */
 void nav_hub(uint8_t room, uint16_t *wx, uint8_t *wy);
 void nav_route(uint8_t room, uint8_t from, uint8_t to);
-void nav_bfs(uint8_t target_room);
+void nav_bfs(uint8_t target_room, uint8_t from);
 uint8_t nav_room_dist(uint8_t room);
 uint8_t nav_bfs_target(void);
 void nav_reset_bfs(void);

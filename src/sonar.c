@@ -31,8 +31,12 @@ void sonar_spawn_bubble(int16_t x, int16_t y, uint8_t big)
     }
 }
 
+static int16_t ray_sin[256]; /* sin256() * 8 */
+
 void sonar_init_dive(void)
 {
+    for (uint16_t a = 0; a < 256u; a++)
+        ray_sin[a] = (int16_t)(sin256((uint8_t)a) * 8);
     memset(&g_son, 0, sizeof(g_son));
     g_son.air = AIR_MAX;
     g_son.airc = AIR_STEP;
@@ -271,15 +275,19 @@ void sonar_ping(uint16_t ox, uint16_t oy, uint8_t kind)
     int32_t sx0 = ((int32_t)ox << 8) + 128;
     int32_t sy0 = ((int32_t)oy << 8) + 128;
 
-    for (uint8_t i = 0; i < NRAYS; i++) {
-        uint8_t ang = (uint8_t)(base_ang + (uint8_t)(i << 2));
-        /* Step = 8.0 px (2048 in 8.8) every 2nd frame => 4 px/frame ring */
-        g_son.rdx[i] = (int16_t)(cos256(ang) << 3);
-        g_son.rdy[i] = (int16_t)(sin256(ang) << 3);
-        g_son.rx[i] = sx0;
-        g_son.ry[i] = sy0;
-        g_son.ralive[i] = 1u;
+    /* Step = 8.0 px (2048 in 8.8) every 2nd frame => 4 px/frame ring. The 64
+     * directions are 4 apart from base_ang, from a table
+     * that sonar_init_dive() makes: every ray starts in this one frame. */
+    int32_t *rx = g_son.rx, *ry = g_son.ry;
+    int16_t *rdx = g_son.rdx, *rdy = g_son.rdy;
+    uint8_t ang = base_ang;
+    for (uint8_t i = 0; i < NRAYS; i++, ang = (uint8_t)(ang + 4u)) {
+        *rdx++ = ray_sin[(uint8_t)(ang + 64u)];
+        *rdy++ = ray_sin[ang];
+        *rx++ = sx0;
+        *ry++ = sy0;
     }
+    memset(g_son.ralive, 1, NRAYS);
 
     /* Arrival step for prizes on this screen (glints through rock or not) */
     for (uint8_t i = 0; i < PRIZE_SLOTS; i++) {
@@ -302,15 +310,12 @@ void sonar_ping(uint16_t ox, uint16_t oy, uint8_t kind)
         g_hun.pstep = ring_step_to((int16_t)g_hun.x, (int16_t)g_hun.y);
 }
 
-static void brighten_neighbor(int16_t cx, int16_t cy)
+/* A wall beside one that a ray hit: up to brightness 2, if it isn't yet. */
+static inline void brighten(uint16_t at, uint8_t cy)
 {
-    if (cx < 0 || cx >= MAP_COLS || cy < 0 || cy >= CAVE_ROWS)
-        return;
-    uint8_t c = cave_map[cy][cx];
-    if (c == 0u || (c >> 2) >= SH_PRIZE)
-        return;
-    if ((c & 3u) < 2u)
-        cave_set_cell((uint8_t)cx, (uint8_t)cy, (uint8_t)((c & 0xFCu) | 2u));
+    uint8_t c = ((uint8_t *)cave_map)[at];
+    if (c != 0u && c < SH_PRIZE * 4u && (c & 3u) < 2u)
+        cave_put(at, cy, (uint8_t)((c & 0xFCu) | 2u));
 }
 
 void sonar_tick(void)
@@ -376,16 +381,20 @@ void sonar_tick(void)
         if (g_hun.onscr && g_hun.pstep == g_son.ping_dist)
             hunter_spot();
 
-        /* Advance half the rays (32 per frame) */
-        for (uint8_t i = (uint8_t)(g_son.ping_dist & 1u); i < NRAYS; i += 2u) {
-            if (!g_son.ralive[i])
+        /* Advance half the rays (32 per frame). RPS's loop, but by pointers
+         * and with a cell's place in the map worked out once: with a wall
+         * around the sub, most rays land in the same few frames. */
+        uint8_t first = (uint8_t)(g_son.ping_dist & 1u);
+        int32_t *rx = &g_son.rx[first], *ry = &g_son.ry[first];
+        const int16_t *rdx = &g_son.rdx[first], *rdy = &g_son.rdy[first];
+        uint8_t *alive = &g_son.ralive[first];
+        for (uint8_t n = NRAYS / 2; n; n--, rx += 2, ry += 2, rdx += 2, rdy += 2, alive += 2) {
+            if (!*alive)
                 continue;
-            g_son.rx[i] += g_son.rdx[i];
-            g_son.ry[i] += g_son.rdy[i];
-            int16_t px = (int16_t)(g_son.rx[i] >> 8);
-            int16_t py = (int16_t)(g_son.ry[i] >> 8);
-            if (px < 0 || px >= SCREEN_W || py < 0 || py >= PLAY_H) {
-                g_son.ralive[i] = 0u;
+            int16_t px = (int16_t)((*rx += *rdx) >> 8);
+            int16_t py = (int16_t)((*ry += *rdy) >> 8);
+            if ((uint16_t)px >= SCREEN_W || (uint16_t)py >= PLAY_H) {
+                *alive = 0u;
                 continue;
             }
             uint8_t cx = (uint8_t)(px >> 3);
@@ -393,7 +402,8 @@ void sonar_tick(void)
             if (g_hun.onscr && cx == g_hun.dcx && cy == g_hun.dcy)
                 hunter_spot();
 
-            uint8_t code = cave_map[cy][cx];
+            uint16_t at = (uint16_t)(cy * MAP_COLS + cx);
+            uint8_t code = ((uint8_t *)cave_map)[at];
             if (code == 0u)
                 continue;
             uint8_t sh = code >> 2;
@@ -404,7 +414,7 @@ void sonar_tick(void)
             if (sh == SH_SURF)
                 continue;
             if (sh == SH_ROCK) {
-                g_son.ralive[i] = 0u;
+                *alive = 0u;
                 continue;
             }
             if (sh == SH_AIR) {
@@ -412,13 +422,18 @@ void sonar_tick(void)
                 continue;
             }
             /* Wall hit: light cell to level 3 + brighten orthogonal walls to level 2 */
-            cave_set_cell(cx, cy, (uint8_t)(code | 3u));
+            if ((code & 3u) != 3u)
+                cave_put(at, cy, (uint8_t)(code | 3u));
             g_son.ping_hits++;
-            brighten_neighbor((int16_t)cx - 1, cy);
-            brighten_neighbor((int16_t)cx + 1, cy);
-            brighten_neighbor(cx, (int16_t)cy - 1);
-            brighten_neighbor(cx, (int16_t)cy + 1);
-            g_son.ralive[i] = 0u;
+            if (cx > 0u)
+                brighten((uint16_t)(at - 1u), cy);
+            if (cx < MAP_COLS - 1u)
+                brighten((uint16_t)(at + 1u), cy);
+            if (cy > 0u)
+                brighten((uint16_t)(at - MAP_COLS), (uint8_t)(cy - 1u));
+            if (cy < CAVE_ROWS - 1u)
+                brighten((uint16_t)(at + MAP_COLS), (uint8_t)(cy + 1u));
+            *alive = 0u;
         }
     }
 

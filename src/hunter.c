@@ -5,6 +5,8 @@
 
 hunter_state_t g_hun;
 
+#define HUNTER_LINE 55 /* of 262 from the vblank */
+
 static const int8_t ddx[4] = {0, 1, 0, -1};
 static const int8_t ddy[4] = {-1, 0, 1, 0};
 static const int8_t room_d[4] = {-(int8_t)ROOM_COLS, 1, (int8_t)ROOM_COLS, -1};
@@ -200,8 +202,8 @@ static void hu_plan(void)
     }
 
     /* Next room toward g_hun.troom via BFS over room graph */
-    if (nav_bfs_target() != g_hun.troom)
-        nav_bfs(g_hun.troom);
+    if (nav_bfs_target() != g_hun.troom || nav_room_dist(g_hun.room) == 255u)
+        nav_bfs(g_hun.troom, g_hun.room);
 
     uint8_t cur_d = nav_room_dist(g_hun.room);
     uint8_t mask = g_world.rmask[g_hun.room];
@@ -506,7 +508,17 @@ void hunter_tick(void)
     if (g_hun.blip_t)
         g_hun.blip_t--;
 
-    g_hun.prog++;
+    /* A step can mean a new way through the whole cave (100 lines). When the
+     * frame is late already, with a new screen or a ping's rays all landing,
+     * it waits for the next: a 60th of a second, against a frame lost. */
+    if (g_hun.prog + 1u < g_hun.speed_n || video_line() < HUNTER_LINE)
+        g_hun.prog++;
+    if (g_hun.prog + 1u < g_hun.speed_n && video_line() < HUNTER_LINE && g_hun.troom != 0xFFu
+        && (nav_bfs_target() != g_hun.troom || nav_room_dist(g_hun.room) == 255u)) {
+        /* Between steps: the distances hu_plan() will ask for, ahead of time,
+         * so that they don't fall in one frame with a long look (hu_sees). */
+        nav_bfs(g_hun.troom, g_hun.room);
+    }
     if (g_hun.prog >= g_hun.speed_n) {
         g_hun.prog = 0u;
         if (g_hun.dir < 4u) {

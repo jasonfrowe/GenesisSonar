@@ -4,14 +4,19 @@
 #include "world.h"
 #include "resources.h"
 
-/* RPS read rooms.bin from a file and kept room_solid.bin in XRAM. Here both
- * are in ROM (res/resources.res), and read as bytes. */
+/* RPS read rooms.bin from a file; here it is in ROM (res/resources.res). Its
+ * room_solid.bin is not needed: the rooms say what is solid. */
 
 world_state_t g_world;
 
 static uint8_t bfs_dist[ROOM_COLS * ROOM_ROWS];
 static uint8_t bfs_q[ROOM_COLS * ROOM_ROWS];
 static uint8_t bfs_target = 0xFFu;
+/* A world cell's screen and its cell there, by table: RPS subtracted screens
+ * in a loop, up to 80 times a frame when the hunter looks for the sub. */
+static const uint8_t *room_cells[ROOM_COLS * ROOM_ROWS]; /* each room of this cave in ROM */
+static uint16_t split_at[WORLD_H]; /* a row of the world: where it starts in its room */
+static uint8_t split_col[WORLD_W], split_lx[WORLD_W], split_row[WORLD_H], split_ly[WORLD_H];
 
 static const uint8_t g_bit[4]  = {1u, 2u, 4u, 8u};
 static const uint8_t g_back[4] = {4u, 8u, 1u, 2u};
@@ -26,6 +31,15 @@ static const int8_t nr_cy[4] = {-1, 11, (int8_t)ROOM_H, 11};
 void world_init(void)
 {
     bfs_target = 0xFFu;
+    for (uint16_t x = 0; x < WORLD_W; x++) {
+        split_col[x] = (uint8_t)(x / MAP_COLS);
+        split_lx[x] = (uint8_t)(x % MAP_COLS);
+    }
+    for (uint16_t y = 0; y < WORLD_H; y++) {
+        split_row[y] = (uint8_t)(y / CAVE_ROWS * WORLD_COLS);
+        split_ly[y] = (uint8_t)(y % CAVE_ROWS);
+        split_at[y] = (uint16_t)(split_ly[y] * ROOM_W);
+    }
 }
 
 static uint8_t block_room(uint8_t bc, uint8_t br, uint8_t k)
@@ -136,6 +150,9 @@ void world_generate(const uint8_t seed_digits[4])
         }
     }
 
+    for (uint8_t r = 0; r < ROOM_COLS * ROOM_ROWS; r++)
+        room_cells[r] = rooms_bin + (uint32_t)g_world.rmap[r] * ROOM_CELLS;
+
     /* 5. Air pockets: 1 per 4x2 room block (25 total) */
     uint8_t b = 0;
     for (uint8_t br = 0; br < ROOM_ROWS / 2u; br++) {
@@ -200,9 +217,18 @@ void world_generate(const uint8_t seed_digits[4])
 
 static void read_room_cells(uint8_t lib_id, uint8_t x_off)
 {
-    const uint8_t *p = rooms_bin + (uint32_t)lib_id * ROOM_CELLS;
-    for (uint8_t y = 0; y < ROOM_H; y++, p += ROOM_W)
-        memcpy(&cave_map[y][x_off], p, ROOM_W);
+    /* Four cells at a time: a room's rows (20 bytes) are on even addresses in
+     * ROM and in cave_map. */
+    const uint32_t *p = (const uint32_t *)(rooms_bin + (uint32_t)lib_id * ROOM_CELLS);
+    uint32_t *out = (uint32_t *)((uint8_t *)cave_map + x_off);
+    for (uint8_t y = 0; y < ROOM_H; y++) {
+        *out++ = *p++;
+        *out++ = *p++;
+        *out++ = *p++;
+        *out++ = *p++;
+        *out++ = *p++;
+        out += (MAP_COLS - ROOM_W) / 4;
+    }
 }
 
 void world_load_screen(uint8_t scr)
@@ -279,58 +305,40 @@ void world_load_screen(uint8_t scr)
 __attribute__((noinline))
 uint8_t world_cell_to_scr(uint16_t wx, uint8_t wy, uint8_t *lx, uint8_t *ly)
 {
-    uint8_t sc = 0;
-    while (wx >= MAP_COLS) {
-        wx -= MAP_COLS;
-        sc++;
-    }
-    uint8_t sr = 0;
-    while (wy >= CAVE_ROWS) {
-        wy = (uint8_t)(wy - CAVE_ROWS);
-        sr++;
-    }
-    *lx = (uint8_t)wx;
-    *ly = wy;
-    return (uint8_t)(sr * WORLD_COLS + sc);
+    *lx = split_lx[wx];
+    *ly = split_ly[wy];
+    return (uint8_t)(split_row[wy] + split_col[wx]);
 }
 
-__attribute__((noinline))
-bool world_cell_solid_rom(uint16_t wx, uint8_t wy)
+/* Every step the hunter looks ahead asks these (up to 80 in a frame), so a
+ * cell's room comes from a table of pointers and its code straight from the
+ * room, where RPS worked out a bit in its solid map. */
+static inline uint8_t rom_code(uint16_t wx, uint8_t wy)
 {
-    if (wx >= WORLD_W || wy >= WORLD_H)
-        return true;
-    uint8_t lx, ly;
-    uint8_t scr = world_cell_to_scr(wx, wy, &lx, &ly);
-    uint8_t room = (uint8_t)(scr << 1);
+    uint8_t lx = split_lx[wx], room = (uint8_t)((split_row[wy] + split_col[wx]) << 1);
     if (lx >= ROOM_W) {
         room++;
         lx = (uint8_t)(lx - ROOM_W);
     }
-    uint8_t lib_id = g_world.rmap[room];
-    uint16_t bit_idx = (uint16_t)ly * ROOM_W + (uint16_t)lx;
-    uint8_t b = room_solid_bin[(uint16_t)(lib_id * ROOM_SOLID_BYTES + (bit_idx >> 3))];
-    uint8_t mask = (uint8_t)(1u << (uint8_t)(bit_idx & 7u));
-    return (b & mask) ? true : false;
+    return room_cells[room][split_at[wy] + lx];
 }
 
-__attribute__((noinline))
+bool world_cell_solid_rom(uint16_t wx, uint8_t wy)
+{
+    if (wx >= WORLD_W || wy >= WORLD_H)
+        return TRUE;
+    uint8_t code = rom_code(wx, wy);
+    return code != 0u && code != SH_SURF * 4u;
+}
+
 bool world_cell_open(uint16_t wx, uint8_t wy)
 {
     if (wx >= WORLD_W || wy >= WORLD_H)
-        return false;
-    uint8_t lx, ly;
-    uint8_t scr = world_cell_to_scr(wx, wy, &lx, &ly);
-    if (scr == g_son.scr) {
-        uint8_t code = cave_map[ly][lx];
-        if (code == 0u)
-            return true;
-        if (code < (uint8_t)(SH_PRIZE * 4u))
-            return false;
-        if (code >= (uint8_t)(SH_ROCK * 4u) && code < (uint8_t)(SH_AIR * 4u))
-            return false;
-        return true;
-    }
-    return world_cell_solid_rom(wx, wy) ? false : true;
+        return FALSE;
+    /* A room's own code will do for the screen the sub is in too: what
+     * cave_map has over it (prizes, air) is open water in the room. */
+    uint8_t code = rom_code(wx, wy);
+    return code == 0u || code == SH_SURF * 4u;
 }
 
 uint8_t world_screens_apart(uint8_t s1, uint8_t s2)
@@ -483,34 +491,43 @@ uint8_t nav_room_dist(uint8_t room)
     return bfs_dist[room];
 }
 
-void nav_bfs(uint8_t target_room)
+/* Stops once it has reached the room `from`: every room nearer the target has
+ * its distance by then, which is all the walk there asks for. The others stay
+ * at 255. Pointers and one test for each opening: this was the slowest thing in
+ * the game (a whole frame's work with RPS's loop). */
+void nav_bfs(uint8_t target_room, uint8_t from)
 {
     bfs_target = target_room;
     memset(bfs_dist, 255u, sizeof(bfs_dist));
     bfs_dist[target_room] = 0u;
     bfs_q[0] = target_room;
-    uint8_t qh = 0, qt = 1;
+    const uint8_t *head = bfs_q;
+    uint8_t *tail = bfs_q + 1;
 
-    while (qh != qt) {
-        uint8_t cur = bfs_q[qh++];
+    while (head != tail) {
+        uint16_t cur = *head++;
+        if (cur == from)
+            return;
         uint8_t mk = g_world.rmask[cur];
-        uint8_t nd = (uint8_t)(bfs_dist[cur] + 1u);
+        uint8_t *d = &bfs_dist[cur];
+        uint8_t nd = (uint8_t)(*d + 1u);
 
-        if ((mk & 1u) && cur >= ROOM_COLS) {
-            uint8_t nb = (uint8_t)(cur - ROOM_COLS);
-            if (bfs_dist[nb] == 255u) { bfs_dist[nb] = nd; bfs_q[qt++] = nb; }
+        /* An opening always has a room behind it (world_generate). */
+        if ((mk & 1u) && d[-(int16_t)ROOM_COLS] == 255u) {
+            d[-(int16_t)ROOM_COLS] = nd;
+            *tail++ = (uint8_t)(cur - ROOM_COLS);
         }
-        if ((mk & 2u) && (uint8_t)(cur + 1u) < ROOM_COLS * ROOM_ROWS) {
-            uint8_t nb = (uint8_t)(cur + 1u);
-            if (bfs_dist[nb] == 255u) { bfs_dist[nb] = nd; bfs_q[qt++] = nb; }
+        if ((mk & 2u) && d[1] == 255u) {
+            d[1] = nd;
+            *tail++ = (uint8_t)(cur + 1u);
         }
-        if ((mk & 4u) && cur < ROOM_COLS * (ROOM_ROWS - 1u)) {
-            uint8_t nb = (uint8_t)(cur + ROOM_COLS);
-            if (bfs_dist[nb] == 255u) { bfs_dist[nb] = nd; bfs_q[qt++] = nb; }
+        if ((mk & 4u) && d[ROOM_COLS] == 255u) {
+            d[ROOM_COLS] = nd;
+            *tail++ = (uint8_t)(cur + ROOM_COLS);
         }
-        if ((mk & 8u) && cur > 0u) {
-            uint8_t nb = (uint8_t)(cur - 1u);
-            if (bfs_dist[nb] == 255u) { bfs_dist[nb] = nd; bfs_q[qt++] = nb; }
+        if ((mk & 8u) && d[-1] == 255u) {
+            d[-1] = nd;
+            *tail++ = (uint8_t)(cur - 1u);
         }
     }
 }
