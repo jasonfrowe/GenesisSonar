@@ -30,12 +30,11 @@
   (`.github/workflows/web.yml`, `web/index.html`), as GenesisGammaForce's is.
 
 ## Next
-1. The user is play testing (from 2026-12-22): take their findings first. On the real console: do the faint greens
+1. The user has played it on a real console, and it plays as expected (2026-12-28). Not reported one by one: do the faint greens
    show, does the battery RAM keep the best dive, does any note hang as the music or its mix changes (fixed 2026-12-22, see
    Notes; the other risk is DMA stalling the Z80: main.c's comment)? They are to read the manual too: much of its new wording is not theirs.
    Then they may master the three `.fur` files.
-2. Left over from milestone 5 (docs/PLAN.md), not done for 1.0: real hardware, a second emulator, README pictures.
-   The release notes and the README say it is untested on a real console: change both once it has been.
+2. Left over from milestone 5 (docs/PLAN.md), not done for 1.0: a second emulator, README pictures.
 
 ## Notes
 - Dive and Hunt, as RP6502_Sonar ships them, are not what its `tools/gen_music.py` makes now. Their notes are
@@ -47,7 +46,7 @@
 - SGDK's `SYS_getCPULoad()` is a mean over 8 frames and hides peaks: use `frame_end_max` or `prof_slow`.
 - Pokes in play scripts are hex. A peek's size must match the variable. Offsets of `g_son` and `g_hun` fields
   are at the top of `tests/mechanics.py`.
-- Not tested yet: real hardware, a gamepad and the sound in the web player. CI's ROM differs from a local build in
+- Not tested yet: a gamepad and the sound in the web player. CI's ROM differs from a local build in
   many bytes (likely SGDK compiled there; not traced): it plays, but the tests have only run on the local one.
 - make goes by time: put a source back within the second of a build and it isn't rebuilt. `touch` it.
 - `tests/music.py` reads each change of mix to about a frame. A change made 5 frames early reads 4.

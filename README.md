@@ -16,7 +16,7 @@ manual, for an emulator or a flash cartridge.
 
 **[The manual](docs/manual/Sonar_Genesis_Manual_5x7.pdf)** (a 5 x 7 inch booklet, 16 pages)
 
-**Status:** 1.0 is released. The whole game plays, with music and sound, at the same speed on NTSC and PAL. Not yet tested on real hardware.
+**Status:** 1.0 is released. The whole game plays, with music and sound, at the same speed on NTSC and PAL. Played on a real console, and tested in MAME.
 
 ## Controls
 

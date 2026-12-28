@@ -155,8 +155,8 @@ HANDOFF.md updated.
    quit box, finale, best dive and last cave in battery RAM.
 4. **Sound** (done). The layer test first, then the tracks, the PCM effects and the PSG's
    live sounds. Checked by recording. The user masters the `.fur` files.
-5. **Release.** Web player on GitHub Pages, PAL and the manual (done); real
-   hardware, a second emulator, README pictures.
+5. **Release.** Web player on GitHub Pages, PAL, the manual and real hardware (done);
+   a second emulator, README pictures.
 
 ## The HUD
 
