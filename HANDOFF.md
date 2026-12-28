@@ -1,6 +1,8 @@
-# Handoff — 2026-12-22 (the whole game, NTSC and PAL, with its manual; not released)
+# Handoff — 2026-12-28 (1.0 released: the whole game, NTSC and PAL, with its manual)
 
 ## State
+- Released: [V1.0](https://github.com/jasonfrowe/GenesisSonar/releases/tag/V1.0), 2026-12-28, at `6135e79`. Its
+  `GenesisSonar.bin` is the local build the tests ran on, not CI's; the manual's PDF is with it.
 - Title, dive, sector chart, quit box, finale, and the best dive and last cave in battery RAM (`save.c`).
 - The HUD is this port's own, on black (docs/PLAN.md, "The HUD").
 - Sound (docs/PLAN.md, "Sound"): three tunes, 24 mixes cut from two of them, 85 samples. ROM 512 KB. Music
@@ -32,7 +34,8 @@
    show, does the battery RAM keep the best dive, does any note hang as the music or its mix changes (fixed 2026-12-22, see
    Notes; the other risk is DMA stalling the Z80: main.c's comment)? They are to read the manual too: much of its new wording is not theirs.
    Then they may master the three `.fur` files.
-2. After that, a release (docs/PLAN.md, milestone 5): a second emulator, README pictures, a tag with the ROM and manual.
+2. Left over from milestone 5 (docs/PLAN.md), not done for 1.0: real hardware, a second emulator, README pictures.
+   The release notes and the README say it is untested on a real console: change both once it has been.
 
 ## Notes
 - Dive and Hunt, as RP6502_Sonar ships them, are not what its `tools/gen_music.py` makes now. Their notes are
